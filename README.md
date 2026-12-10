@@ -26,7 +26,7 @@ Notes:
 - The lm-eval scores **are** comparable to published leaderboard values.
   The EvalScope scores are not (different protocol).
 - All files the harness writes stay inside this project directory:
-  downloaded models in `./models/`, results in `./results/<model-id>/`.
+  downloaded models in `./models/`, results in `./results/<alias>/`.
 
 ## Requirements
 
@@ -77,7 +77,7 @@ This installs the Python dependencies (declared in `pyproject.toml`:
 
 The CLI downloads both the target and judge models into `./models/` (once),
 starts `llama-server` in router mode, runs the suite, and stops the server.
-Results land in `./results/<model-id>/`.
+Results land in `./results/<alias>/` (see below).
 
 ### Serve and eval separately
 
@@ -104,12 +104,20 @@ by replacing `/` and `:` with `__`:
 | `/models/foo.gguf` | `foo` |
 
 These ids are used as the preset section names (the `model` field clients
-send) and as the results subdirectory under `./results/`.
+send). For display and for the results subdirectory under `./results/` the
+harness uses a shorter *alias*: just the model part of the HF id (the repo
+name without org and quant/file tag):
+
+| Spec | Model id | Alias |
+|---|---|---|
+| `unsloth/Qwen3-4B-Instruct-2507-GGUF:Q4_K_M` | `unsloth__Qwen3-4B-Instruct-2507-GGUF__Q4_K_M` | `Qwen3-4B-Instruct-2507-GGUF` |
+| `/models/foo.gguf` | `foo` | `foo` |
 
 ### Unified report
 
-Every run writes a unified JSON report to `./results/<model-id>/report.json`
-(regenerate anytime with `llm-eval-harness report --model-id <model-id>`).
+Every run writes a unified JSON report to `./results/<alias>/report.json`
+(regenerate anytime with `llm-eval-harness report --model-id <alias>`).
+The report carries both the router `model_id` and the readable `alias`.
 It merges all benchmarks into one file: groups are scaffolded into their
 subtasks (`mmlu -> mmlu_stem -> mmlu_abstract_algebra -> ...`), every group
 node also carries the eval results of the full group, and all metrics of a

@@ -282,6 +282,7 @@ def run_suite(
     datasets: list[str] | None = None,
     limit: int | None = None,
     output_dir: str | Path | None = None,
+    alias: str | None = None,
     use_cache: str | None = None,
     fail_on_error: bool = False,
     max_tokens: int = 4096,
@@ -294,17 +295,21 @@ def run_suite(
     """Run the benchmark suite against a running router server.
 
     All model references use the real router model ids (not "target"/"judge").
-    Results are written under ``output_dir`` (default: ./results/<model_id>).
-    Returns a dict with per-dataset status and scores.
+    ``alias`` is the human-readable model name used for the results
+    subdirectory (default: ./results/<alias>) and in the unified report;
+    it defaults to ``model_id``. Returns a dict with per-dataset status
+    and scores.
     """
     if not http_logs:
         quiet_http_loggers()
     ignore_errors = not fail_on_error
     root_url = base_url.rstrip("/").removesuffix("/v1")
+    if alias is None:
+        alias = model_id
     if datasets is None:
         datasets = list(DEFAULT_DATASETS)
     if output_dir is None:
-        output_dir = DEFAULT_OUTPUT_DIR / model_id
+        output_dir = DEFAULT_OUTPUT_DIR / alias
     output_dir = Path(output_dir)
     if bfcl_subsets is None:
         bfcl_subsets = list(DEFAULT_BFCL_SUBSETS)
@@ -409,7 +414,8 @@ def run_suite(
     report_path = None
     try:
         from .report import write_report
-        report_path = str(write_report(output_dir, model_id=model_id))
+        report_path = str(write_report(output_dir, model_id=model_id,
+                                       alias=alias))
         print(f"Unified report: {report_path}")
     except Exception as e:  # noqa: BLE001
         print(f"[!] unified report generation failed: {e}", file=sys.stderr)
@@ -419,6 +425,7 @@ def run_suite(
         "lm_scores": lm_scores,
         "es_scores": es_scores,
         "output_dir": str(output_dir),
+        "alias": alias,
         "report": report_path,
     }
 
@@ -446,7 +453,7 @@ def parse_args(argv=None):
                    default=DEFAULT_DATASETS)
     p.add_argument("--limit", type=int, default=None)
     p.add_argument("--output-dir", default=None,
-                   help="Default: ./results/<model-id>")
+                   help="Default: ./results/<alias derived from --model-id>")
     p.add_argument("--use-cache", default=None)
     p.add_argument("--fail-on-error", action="store_true")
     p.add_argument("--max-tokens", type=int, default=4096)
@@ -459,6 +466,7 @@ def parse_args(argv=None):
 
 
 def main(argv=None):
+    from .models import alias_from_model_id
     args = parse_args(argv)
     base_url = args.base_url or f"http://{args.host}:{args.port}/v1"
     run_suite(
@@ -470,6 +478,7 @@ def main(argv=None):
         datasets=args.datasets,
         limit=args.limit,
         output_dir=args.output_dir,
+        alias=alias_from_model_id(args.model_id),
         use_cache=args.use_cache,
         fail_on_error=args.fail_on_error,
         max_tokens=args.max_tokens,

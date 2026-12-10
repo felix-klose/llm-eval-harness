@@ -87,9 +87,9 @@ class HarnessConfig:
     def root_url(self) -> str:
         return f"http://{self.host}:{self.port}"
 
-    def results_dir_for(self, model_id: str) -> Path:
-        """Per-model results directory: ./results/<model-id>/."""
-        return self.results_dir / model_id
+    def results_dir_for(self, alias: str) -> Path:
+        """Per-model results directory: ./results/<alias>/."""
+        return self.results_dir / alias
 
     @classmethod
     def from_env(cls, **overrides) -> "HarnessConfig":

@@ -23,7 +23,8 @@ timestamp) wins.
 Report shape::
 
     {
-      "model_id": ...,
+      "model_id": ...,   # router model id
+      "alias": ...,      # human-readable model name, when known
       "generated_at": ...,
       "benchmarks": {
         "<benchmark>": {
@@ -211,7 +212,8 @@ def _latest_by_stamp(items):
 
 
 def build_unified_report(results_dir: str | Path,
-                         model_id: str | None = None) -> dict:
+                         model_id: str | None = None,
+                         alias: str | None = None) -> dict:
     """Build the unified report dict for one per-model results dir."""
     results_dir = Path(results_dir)
     if model_id is None:
@@ -260,22 +262,26 @@ def build_unified_report(results_dir: str | Path,
         node["source"] = str(report_path.relative_to(results_dir))
         benchmarks[dataset] = node
 
-    return {
+    report = {
         "model_id": model_id,
         "generated_at": time.strftime("%Y-%m-%dT%H:%M:%S"),
         "benchmarks": benchmarks,
     }
+    if alias:
+        report["alias"] = alias
+    return report
 
 
 def write_report(results_dir: str | Path,
                  output_path: str | Path | None = None,
-                 model_id: str | None = None) -> Path:
+                 model_id: str | None = None,
+                 alias: str | None = None) -> Path:
     """Build the unified report and write it as JSON.
 
     Default output: ``<results_dir>/report.json``. Returns the path.
     """
     results_dir = Path(results_dir)
-    report = build_unified_report(results_dir, model_id=model_id)
+    report = build_unified_report(results_dir, model_id=model_id, alias=alias)
     if output_path is None:
         output_path = results_dir / REPORT_FILENAME
     output_path = Path(output_path)

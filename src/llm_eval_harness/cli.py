@@ -31,7 +31,7 @@ import signal
 import sys
 
 from .config import DEFAULT_JUDGE_SPEC, HarnessConfig, ModelSpec
-from .models import ensure_models, model_id_from_spec
+from .models import alias_from_model_id, alias_from_spec, ensure_models, model_id_from_spec
 from .run_evals import (
     ALL_DATASETS,
     DEFAULT_BFCL_SUBSETS,
@@ -131,15 +131,16 @@ def build_parser() -> argparse.ArgumentParser:
     eval_p.add_argument("--api-key", default="EMPTY")
     eval_p.add_argument("--concurrency", type=int, default=4)
     eval_p.add_argument("--output-dir", default=None,
-                        help="Default: ./results/<model-id>")
+                        help="Default: ./results/<alias derived from --model-id>")
     _add_eval_args(eval_p)
 
     report_p = sub.add_parser(
         "report",
         help="Build the unified JSON report for a model's results "
-             "(default: ./results/<model-id>/report.json)")
+             "(default: ./results/<alias>/report.json)")
     report_p.add_argument("--model-id", required=True,
-                          help="Router model id whose results dir to scan")
+                          help="Model alias whose results dir to scan "
+                               "(the subdirectory name under ./results)")
     report_p.add_argument("--results-dir", default=None,
                           help="Per-model results dir to scan "
                                "(default: ./results/<model-id>)")
@@ -150,7 +151,7 @@ def build_parser() -> argparse.ArgumentParser:
     browser_p = sub.add_parser(
         "browser",
         help="Generate the static model-browser website (plain HTML+JS) "
-             "from all ./results/<model-id>/report.json files")
+             "from all ./results/<alias>/report.json files")
     browser_p.add_argument("--results-dir", default=None,
                            help="Results root to scan (default: ./results)")
     browser_p.add_argument("--output", default=None,
@@ -215,7 +216,8 @@ def cmd_run(args) -> int:
 
     print("== Step 1/3: resolving models ==")
     target_local, judge_local, target_id, judge_id = ensure_models(cfg)
-    print(f"  target model id: {target_id}")
+    target_alias = alias_from_spec(cfg.target.spec)
+    print(f"  target model id: {target_id} (alias: {target_alias})")
     print(f"  judge  model id: {judge_id}")
     print(f"  target file: {target_local}")
     print(f"  judge  file: {judge_local}")
@@ -225,7 +227,7 @@ def cmd_run(args) -> int:
     proc = start_server(cfg, target_local, judge_local, target_id, judge_id)
     try:
         print("\n== Step 3/3: running evals ==")
-        output_dir = cfg.results_dir_for(target_id)
+        output_dir = cfg.results_dir_for(target_alias)
         run_suite(
             model_id=target_id,
             judge_model_id=judge_id,
@@ -235,6 +237,7 @@ def cmd_run(args) -> int:
             datasets=args.datasets,
             limit=args.limit,
             output_dir=output_dir,
+            alias=target_alias,
             use_cache=args.use_cache,
             fail_on_error=args.fail_on_error,
             max_tokens=args.max_tokens,
@@ -283,10 +286,11 @@ def cmd_serve(args) -> int:
 def cmd_eval(args) -> int:
     """Run evals against an already-running server."""
     base_url = args.base_url or f"http://{args.host}:{args.port}/v1"
+    alias = alias_from_model_id(args.model_id)
     output_dir = args.output_dir or None
     if output_dir is None:
         from .config import PROJECT_ROOT
-        output_dir = PROJECT_ROOT / "results" / args.model_id
+        output_dir = PROJECT_ROOT / "results" / alias
     run_suite(
         model_id=args.model_id,
         judge_model_id=args.judge_model_id,
@@ -296,6 +300,7 @@ def cmd_eval(args) -> int:
         datasets=args.datasets,
         limit=args.limit,
         output_dir=output_dir,
+        alias=alias,
         use_cache=args.use_cache,
         fail_on_error=args.fail_on_error,
         max_tokens=args.max_tokens,

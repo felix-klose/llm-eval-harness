@@ -4,7 +4,9 @@ Ported from the old start-server.sh: HF references are resolved to a local
 GGUF file and downloaded once into the project's ``./models`` directory.
 Each model gets a filesystem-safe *router model id* derived from its spec —
 this id is used as the preset section name (what clients pass as
-``model=``) and as the results subdirectory (``./results/<model-id>/``).
+``model=``). A shorter, human-readable *alias* (alias_from_spec) is used
+for display (reports, result browser) and as the results subdirectory
+(``./results/<alias>/``).
 """
 
 from __future__ import annotations
@@ -41,6 +43,49 @@ def model_id_from_spec(spec: str) -> str:
     # Collapse any remaining characters that are awkward in paths / INI keys.
     safe = re.sub(r"[^A-Za-z0-9._\-]+", "_", safe)
     return safe
+
+
+def alias_from_spec(spec: str) -> str:
+    """Derive the human-readable model alias from a model spec.
+
+    The alias is only the model part of the reference — the repo name
+    without the org and without the quant/file tag:
+
+        unsloth/SmolLM2-135M-Instruct-GGUF:Q4_K_M
+            -> SmolLM2-135M-Instruct-GGUF
+        org/repo:file.gguf -> repo
+        org/repo          -> repo
+        /path/to/my-model.gguf -> my-model
+
+    The alias is used for display (reports, result browser) and as the
+    results subdirectory name; the router model id (model_id_from_spec)
+    stays unchanged for serving.
+    """
+    spec = spec.strip()
+    is_local = spec.endswith(".gguf") and (
+        spec.startswith("/") or spec.startswith("\\")
+        or re.match(r"^[A-Za-z]:[/\\]", spec) is not None
+    )
+    if is_local:
+        return Path(spec).stem
+    # HF reference: drop the quant/file tag, then take the part after
+    # the org ("repo" of "org/repo").
+    repo = spec.partition(":")[0]
+    return repo.rsplit("/", 1)[-1]
+
+
+def alias_from_model_id(model_id: str) -> str:
+    """Recover the display alias from a router model id.
+
+    Inverse of the HF branch of model_id_from_spec: the id looks like
+    ``org__repo__tag``, so the alias is the middle component. Ids without
+    a ``__`` separator (e.g. derived from a local file) are their own
+    alias.
+    """
+    parts = model_id.split("__")
+    if len(parts) >= 2:
+        return parts[1]
+    return model_id
 
 
 def _hf_list_gguf_files(repo: str) -> list[str]:

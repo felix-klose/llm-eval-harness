@@ -223,7 +223,7 @@ def _model_entry(report: dict) -> dict:
 
     return {
         "id": report.get("model_id", ""),
-        "name": report.get("model_id", ""),
+        "name": report.get("alias") or report.get("model_id", ""),
         "generated_at": report.get("generated_at", ""),
         "groups": {
             "general": general_value,
