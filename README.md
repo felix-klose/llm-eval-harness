@@ -1,7 +1,9 @@
 # llm-eval
 
 Benchmark harness for evaluating models served by a **llama.cpp router
-server** (`llama-server --models-preset ...`, started by `start-server.sh`).
+server** (`llama-server --models-preset ...`). Everything — model download,
+server startup, and eval execution — is driven by a single CLI:
+`llm-eval-harness`.
 
 Two evaluation engines are used, chosen per task:
 
@@ -23,19 +25,20 @@ Notes:
   `mmlu_redux` loglikelihood task); `truthfulqa_mc2` replaces `truthful_qa`.
 - The lm-eval scores **are** comparable to published leaderboard values.
   The EvalScope scores are not (different protocol).
-- All files the harness writes (reports, lm-eval result JSONs) stay inside
-  this project directory (`outputs/` by default).
+- All files the harness writes stay inside this project directory:
+  downloaded models in `./models/`, results in `./results/<model-id>/`.
 
 ## Requirements
 
-- A **custom llama.cpp build** — the router mode that `start-server.sh`
-  depends on (`--models-preset`, `--models-max`, `--models-memory-margin`)
-  requires a current source build. Build it following the official docs:
+- A **custom llama.cpp build** — the router mode that the CLI depends on
+  (`--models-preset`, `--models-max`, `--models-memory-margin`) requires a
+  current source build. Build it following the official docs:
   <https://github.com/ggml-org/llama.cpp/blob/master/docs/build.md>
   (router/server flags are documented in
   <https://github.com/ggml-org/llama.cpp/blob/master/tools/server/README.md>).
-  Then point `start-server.sh` at the binary via `--llama-server-bin`,
-  `LLAMA_SERVER_BIN`, or a `server.env` file next to the script.
+  The CLI looks for `llama-server` on `PATH` by default; set the
+  `LLAMA_SERVER_BIN` environment variable or pass `--llama-server-bin` to
+  point at a custom binary.
 - Python >= 3.11 with `uv` (or plain `pip`).
 
 ## Install
@@ -46,42 +49,71 @@ uv pip install --python .venv/bin/python -e .
 ```
 
 This installs the Python dependencies (declared in `pyproject.toml`:
-`lm_eval`, `evalscope[bfcl,ifeval]`, `bfcl-eval`, ...) and registers two
-CLI tools:
+`lm_eval`, `evalscope[bfcl,ifeval]`, `bfcl-eval`, ...) and registers the CLIs:
 
-- `run-evals` — the benchmark suite runner
+- `llm-eval-harness` — the unified CLI (download + serve + eval)
+- `run-evals` — standalone eval runner (assumes a server is already running)
 - `lm-eval-llama-server` — the stock `lm-eval` CLI with the custom
   `llama-server` model registered
 
 ## Usage
 
-1. Start the router server (target = model under test, judge = MT-Bench
-   judge):
+### Full pipeline (download → serve → eval → stop)
 
-   ```bash
-   ./.start-server.sh --target-model unsloth/Qwen3-4B-Instruct-2507-GGUF:Q4_K_M
-   ```
+```bash
+# Smoke test (10 samples per dataset):
+.venv/bin/llm-eval-harness run \
+    --model unsloth/Qwen3-4B-Instruct-2507-GGUF:Q4_K_M --limit 10
 
-2. Run the suite (smoke test first):
+# Full suite:
+.venv/bin/llm-eval-harness run \
+    --model unsloth/Qwen3-4B-Instruct-2507-GGUF:Q4_K_M
 
-   ```bash
-   .venv/bin/run-evals --limit 10
-   .venv/bin/run-evals                      # full suite
-   .venv/bin/run-evals --datasets mmlu gsm8k ifeval
-   ```
+# Subset of datasets:
+.venv/bin/llm-eval-harness run \
+    --model unsloth/Qwen3-4B-Instruct-2507-GGUF:Q4_K_M \
+    --datasets mmlu gsm8k ifeval
+```
 
-   lm-eval tasks are run one at a time through `simple_evaluate()` and each
-   full result is stored as JSON under `outputs/lm-eval/<task>_<timestamp>.json`.
-   EvalScope tasks write their usual timestamped report folders under
-   `outputs/`.
+The CLI downloads both the target and judge models into `./models/` (once),
+starts `llama-server` in router mode, runs the suite, and stops the server.
+Results land in `./results/<model-id>/`.
 
-3. Or drive lm-eval directly with the custom model:
+### Serve and eval separately
 
-   ```bash
-   .venv/bin/lm-eval-llama-server run \
-       --model llama-server \
-       --model_args base_url=http://localhost:8080,model=target,num_threads=4 \
-       --tasks hellaswag --num_fewshot 10 --batch_size auto
-   ```
+```bash
+# Terminal 1 — start the server (blocks until Ctrl+C):
+.venv/bin/llm-eval-harness serve \
+    --model unsloth/Qwen3-4B-Instruct-2507-GGUF:Q4_K_M
 
-See `run-evals --help` and `start-server.sh --help` for all options.
+# Terminal 2 — run evals against it:
+.venv/bin/llm-eval-harness eval \
+    --model-id unsloth__Qwen3-4B-Instruct-2507-GGUF__Q4_K_M \
+    --judge-model-id AtlaAI__Selene-1-Mini-Llama-3.1-8B-Q4_K_M-GGUF__selene-1-mini-llama-3.1-8b-q4_k_m.gguf \
+    --limit 10
+```
+
+### Model ids
+
+Router model ids are derived from the model spec (HF repo or local path)
+by replacing `/` and `:` with `__`:
+
+| Spec | Model id |
+|---|---|
+| `unsloth/Qwen3-4B-Instruct-2507-GGUF:Q4_K_M` | `unsloth__Qwen3-4B-Instruct-2507-GGUF__Q4_K_M` |
+| `/models/foo.gguf` | `foo` |
+
+These ids are used as the preset section names (the `model` field clients
+send) and as the results subdirectory under `./results/`.
+
+### Drive lm-eval directly
+
+```bash
+.venv/bin/lm-eval-llama-server run \
+    --model llama-server \
+    --model_args base_url=http://localhost:8080,model=<model-id>,num_threads=4 \
+    --tasks hellaswag --num_fewshot 10 --batch_size auto
+```
+
+See `llm-eval-harness --help` and `llm-eval-harness <subcommand> --help`
+for all options (port, slots, ctx-per-slot, concurrency, etc.).

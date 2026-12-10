@@ -1,6 +1,5 @@
 #!/usr/bin/env python
-"""run_evals: run the benchmark suite against a llama.cpp router server
-(see start-server.sh).
+"""run_evals: run the benchmark suite against a llama.cpp router server.
 
 Two engines are used, chosen per task:
 
@@ -22,11 +21,8 @@ Important: the lm-eval tasks report loglikelihood metrics (acc_norm, mc2,
 report EvalScope-protocol scores (judge scores, generation accuracy), which
 are NOT comparable to lm-eval leaderboard numbers.
 
-Examples:
-    run-evals --limit 10                          # smoke test
-    run-evals --datasets mmlu gsm8k               # lm-eval tasks only
-    run-evals --datasets ifeval bfcl_v3           # EvalScope tasks only
-    run-evals --concurrency 4 --port 8080
+This module is normally driven by the unified ``llm-eval-harness`` CLI
+(cli.py); ``run_suite()`` is the programmatic entry point.
 """
 
 import argparse
@@ -38,10 +34,9 @@ import time
 import urllib.request
 from pathlib import Path
 
-# Repo root (this file lives in <root>/src/llm_eval_harness/), so everything
-# the harness writes stays inside the project directory, not ~/llm-eval.
-PROJECT_ROOT = Path(__file__).resolve().parents[2]
-DEFAULT_OUTPUT_DIR = PROJECT_ROOT / "outputs"
+from .config import PROJECT_ROOT
+
+DEFAULT_OUTPUT_DIR = PROJECT_ROOT / "results"
 
 # Tasks run through lm-eval-harness (loglikelihood scoring).
 LM_EVAL_TASKS = [
@@ -63,8 +58,7 @@ DEFAULT_FEWSHOT = {task: 0 for task in LM_EVAL_TASKS}
 DEFAULT_FEWSHOT["gsm8k"] = 5
 
 # BFCL v3 subsets: all 17, including multi_turn_long_context (its prompts are
-# deliberately huge; it needs a large --target-ctx-per-slot on the server,
-# see start-server.sh).
+# deliberately huge; it needs a large ctx-per-slot on the server).
 BFCL_ALL_SUBSETS = [
     "simple", "multiple", "parallel", "parallel_multiple", "java", "javascript",
     "live_simple", "live_multiple", "live_parallel", "live_parallel_multiple",
@@ -72,57 +66,6 @@ BFCL_ALL_SUBSETS = [
     "multi_turn_miss_func", "multi_turn_miss_param", "multi_turn_long_context",
 ]
 DEFAULT_BFCL_SUBSETS = list(BFCL_ALL_SUBSETS)
-
-
-def parse_args():
-    p = argparse.ArgumentParser(
-        description="Run the benchmark suite (lm-eval loglikelihood + EvalScope "
-                    "generation tasks) against a llama.cpp router server.",
-        formatter_class=argparse.ArgumentDefaultsHelpFormatter,
-    )
-    p.add_argument("--host", default="127.0.0.1", help="llama-server host")
-    p.add_argument("--port", type=int, default=8080, help="llama-server port")
-    p.add_argument("--base-url", default=None,
-                   help="Full override, e.g. http://127.0.0.1:8080/v1 "
-                        "(wins over --host/--port)")
-    p.add_argument("--model-id", default="target",
-                   help="Router model id of the model under test")
-    p.add_argument("--judge-model-id", default="judge",
-                   help="Router model id of the MT-Bench judge (EvalScope only)")
-    p.add_argument("--api-key", default="EMPTY")
-    p.add_argument("--concurrency", "--eval-batch-size", dest="concurrency",
-                   type=int, default=4,
-                   help="Concurrent requests (keep <= target slots on the server)")
-    p.add_argument("--datasets", nargs="+", choices=ALL_DATASETS,
-                   default=DEFAULT_DATASETS, help="Benchmarks to run")
-    p.add_argument("--limit", type=int, default=None,
-                   help="Samples per dataset, for smoke tests")
-    p.add_argument("--output-dir", default=str(DEFAULT_OUTPUT_DIR),
-                   help="Where reports and lm-eval result JSONs are written")
-    p.add_argument("--use-cache", default=None,
-                   help="EvalScope only: output dir of a previous run, to resume from")
-    p.add_argument("--ignore-errors", action="store_true",
-                   help="EvalScope only: skip samples that error out instead of "
-                        "failing the run")
-    p.add_argument("--max-tokens", type=int, default=4096,
-                   help="EvalScope only: generation cap for standard benchmarks")
-    p.add_argument("--bfcl-max-tokens", type=int, default=8192,
-                   help="EvalScope only: generation cap for BFCL v3")
-    p.add_argument("--no-fc-model", action="store_true",
-                   help="EvalScope only: target has no native tool calling; BFCL "
-                        "uses the prompt-based bypass (is_fc_model=False)")
-    p.add_argument("--bfcl-subsets", nargs="+",
-                   default=DEFAULT_BFCL_SUBSETS,
-                   help="EvalScope only: BFCL v3 subsets to run. Default: all 17 "
-                        "(multi_turn_long_context needs a large "
-                        "--target-ctx-per-slot).")
-    p.add_argument("--fewshot", default="{}",
-                   help="JSON dict of lm-eval task -> num_fewshot overrides, "
-                        'e.g. \'{"arc_challenge": 5}\'')
-    p.add_argument("--http-logs", action="store_true",
-                   help="Keep the per-request httpx/httpx2 INFO logs "
-                        "(suppressed by default)")
-    return p.parse_args()
 
 
 def check_server(base_url, api_key, needed_ids):
@@ -136,8 +79,8 @@ def check_server(base_url, api_key, needed_ids):
             data = json.load(r)
     except Exception as e:  # noqa: BLE001
         print(f"ERROR: cannot reach {base_url}: {e}", file=sys.stderr)
-        print("Start the server first, e.g.:\n  ./start-server.sh --target-model ...",
-              file=sys.stderr)
+        print("Start the server first, e.g.:\n"
+              "  llm-eval-harness serve --model <spec>", file=sys.stderr)
         sys.exit(1)
     ids = {m.get("id") for m in data.get("data", [])}
     missing = [i for i in needed_ids if i not in ids]
@@ -153,7 +96,8 @@ def check_server(base_url, api_key, needed_ids):
 # lm-eval-harness engine (loglikelihood tasks)
 # ---------------------------------------------------------------------------
 
-def run_lm_eval_task(task, args, fewshot, root_url):
+def run_lm_eval_task(task, model_id, concurrency, fewshot, limit, root_url,
+                     output_dir):
     """Run one lm-eval task via simple_evaluate() with the custom
     `llama-server` model, write the full results to a JSON file, and return
     (results_dict, json_path)."""
@@ -163,21 +107,21 @@ def run_lm_eval_task(task, args, fewshot, root_url):
 
     model_args = {
         "base_url": root_url,
-        "model": args.model_id,
-        "num_threads": args.concurrency,
+        "model": model_id,
+        "num_threads": concurrency,
     }
     results = evaluator.simple_evaluate(
         model="llama-server",
         model_args=model_args,
         tasks=[task],
         num_fewshot=fewshot,
-        limit=args.limit,
+        limit=limit,
         log_samples=False,
     )
     if results is None:
         raise RuntimeError("simple_evaluate returned no results")
 
-    out_dir = Path(args.output_dir) / "lm-eval"
+    out_dir = Path(output_dir) / "lm-eval"
     out_dir.mkdir(parents=True, exist_ok=True)
     stamp = time.strftime("%Y%m%d_%H%M%S")
     json_path = out_dir / f"{task}_{stamp}.json"
@@ -211,37 +155,28 @@ def build_dataset_args(ds, is_fc_model, bfcl_subsets=None):
     return {}
 
 
-def build_generation_config(ds, args):
+def build_generation_config(ds, max_tokens, bfcl_max_tokens):
     if ds == "mt_bench":
         # The adapter enforces the official 1024-token generation cap itself;
         # only pin the temperature for reproducibility.
         return {"temperature": 0}
     if ds == "bfcl_v3":
-        return {"temperature": 0, "max_tokens": args.bfcl_max_tokens,
+        return {"temperature": 0, "max_tokens": bfcl_max_tokens,
                 "parallel_tool_calls": True}
-    return {"temperature": 0, "max_tokens": args.max_tokens}
+    return {"temperature": 0, "max_tokens": max_tokens}
 
 
 def quiet_http_loggers():
     """Silence the per-request INFO logs of the HTTP clients used under the
-    hood (httpx, and the httpx2 fork EvalScope uses). One INFO line is
-    emitted per request, which floods the console during a full suite run.
-    WARNING and above still come through."""
+    hood (httpx, and the httpx2 fork EvalScope uses)."""
     for name in ("httpx", "httpx2"):
         logging.getLogger(name).setLevel(logging.WARNING)
 
 
 def extract_scores(run_task_result):
     """Pull metrics and execution counts out of what EvalScope's run_task
-    returns: a dict {benchmark_name: Report}. Report is a pydantic model with
-    a .metrics list; each Metric has .name and .score (a fraction in [0, 1],
-    rounded to 4 digits) and .num (its denominator). With --ignore-errors,
-    errored samples are EXCLUDED from that denominator, so we also read
-    Report.execution_summary (requested/succeeded/errored) to be able to
-    show a conservative "errored counts as failed" score.
-    Returns {bench: {"metrics": [(name, score, num)], "exec": (requested,
-    succeeded, errored) or None}}. Written defensively so report-shape
-    changes across EvalScope versions degrade to missing extras, not crashes."""
+    returns. Written defensively so report-shape changes across EvalScope
+    versions degrade to missing extras, not crashes."""
     scores = {}
     if not isinstance(run_task_result, dict):
         return scores
@@ -291,35 +226,38 @@ def taskconfig_supported_fields():
         return None
 
 
-def run_evalscope_task(ds, args, base_url, supported):
+def run_evalscope_task(ds, model_id, judge_model_id, base_url, api_key,
+                       concurrency, output_dir, limit, use_cache,
+                       ignore_errors, max_tokens, bfcl_max_tokens,
+                       no_fc_model, bfcl_subsets, supported):
     """Run one EvalScope task; returns the raw run_task result."""
     from evalscope import run_task
     from evalscope.config import TaskConfig
 
-    is_fc_model = not args.no_fc_model
+    is_fc_model = not no_fc_model
     desired = {
-        "model": args.model_id,
+        "model": model_id,
         "api_url": base_url,
-        "api_key": args.api_key,
+        "api_key": api_key,
         "eval_type": "openai_api",
         "datasets": [ds],
-        "dataset_args": {ds: build_dataset_args(ds, is_fc_model, args.bfcl_subsets)},
-        "generation_config": build_generation_config(ds, args),
-        "eval_batch_size": args.concurrency,
-        "work_dir": args.output_dir,
-        "ignore_errors": args.ignore_errors,
+        "dataset_args": {ds: build_dataset_args(ds, is_fc_model, bfcl_subsets)},
+        "generation_config": build_generation_config(ds, max_tokens, bfcl_max_tokens),
+        "eval_batch_size": concurrency,
+        "work_dir": str(output_dir),
+        "ignore_errors": ignore_errors,
     }
-    if args.limit is not None:
-        desired["limit"] = args.limit
-    if args.use_cache:
-        desired["use_cache"] = args.use_cache
+    if limit is not None:
+        desired["limit"] = limit
+    if use_cache:
+        desired["use_cache"] = use_cache
     if ds == "mt_bench":
         desired["judge"] = {
             "strategy": "llm",
             "models": [{
-                "model_id": args.judge_model_id,
+                "model_id": judge_model_id,
                 "api_url": base_url,
-                "api_key": args.api_key,
+                "api_key": api_key,
             }],
         }
     if supported is not None:
@@ -331,55 +269,93 @@ def run_evalscope_task(ds, args, base_url, supported):
 
 
 # ---------------------------------------------------------------------------
+# Suite runner — the programmatic entry point used by the CLI
+# ---------------------------------------------------------------------------
 
-def main():
-    args = parse_args()
-    if not args.http_logs:
+def run_suite(
+    *,
+    model_id: str,
+    judge_model_id: str,
+    base_url: str,
+    api_key: str = "EMPTY",
+    concurrency: int = 4,
+    datasets: list[str] | None = None,
+    limit: int | None = None,
+    output_dir: str | Path | None = None,
+    use_cache: str | None = None,
+    ignore_errors: bool = False,
+    max_tokens: int = 4096,
+    bfcl_max_tokens: int = 8192,
+    no_fc_model: bool = False,
+    bfcl_subsets: list[str] | None = None,
+    fewshot: dict | None = None,
+    http_logs: bool = False,
+) -> dict:
+    """Run the benchmark suite against a running router server.
+
+    All model references use the real router model ids (not "target"/"judge").
+    Results are written under ``output_dir`` (default: ./results/<model_id>).
+    Returns a dict with per-dataset status and scores.
+    """
+    if not http_logs:
         quiet_http_loggers()
-    base_url = args.base_url or f"http://{args.host}:{args.port}/v1"
     root_url = base_url.rstrip("/").removesuffix("/v1")
+    if datasets is None:
+        datasets = list(DEFAULT_DATASETS)
+    if output_dir is None:
+        output_dir = DEFAULT_OUTPUT_DIR / model_id
+    output_dir = Path(output_dir)
+    if bfcl_subsets is None:
+        bfcl_subsets = list(DEFAULT_BFCL_SUBSETS)
+    fewshot_map = dict(DEFAULT_FEWSHOT)
+    if fewshot:
+        fewshot_map.update(fewshot)
 
-    fewshot = dict(DEFAULT_FEWSHOT)
-    fewshot.update(json.loads(args.fewshot))
+    lm_tasks = [d for d in datasets if d in LM_EVAL_TASKS]
+    es_tasks = [d for d in datasets if d in EVALSCOPE_TASKS]
 
-    lm_tasks = [d for d in args.datasets if d in LM_EVAL_TASKS]
-    es_tasks = [d for d in args.datasets if d in EVALSCOPE_TASKS]
-
-    needed = [args.model_id] + ([args.judge_model_id] if "mt_bench" in es_tasks else [])
-    check_server(base_url, args.api_key, needed)
+    needed = [model_id] + ([judge_model_id] if "mt_bench" in es_tasks else [])
+    check_server(base_url, api_key, needed)
 
     if es_tasks:
         from evalscope import run_task  # noqa: F401
-        if not args.http_logs:
-            # Re-apply in case importing evalscope reconfigured logging.
+        if not http_logs:
             quiet_http_loggers()
     supported = taskconfig_supported_fields() if es_tasks else None
 
-    print(f"Running {len(args.datasets)} benchmark(s) on model '{args.model_id}' "
-          f"with concurrency {args.concurrency}")
+    print(f"Running {len(datasets)} benchmark(s) on model '{model_id}' "
+          f"with concurrency {concurrency}")
     if lm_tasks:
         print(f"lm-eval tasks (loglikelihood): {', '.join(lm_tasks)}")
-        print(f"Few-shot: {fewshot}")
+        print(f"Few-shot: {fewshot_map}")
     if es_tasks:
         print(f"EvalScope tasks (generation): {', '.join(es_tasks)}")
-    print(f"Output dir: {args.output_dir}\n")
+    print(f"Output dir: {output_dir}\n")
 
     results = {}
     lm_scores = {}
     lm_json_paths = {}
     es_scores = {}
-    for ds in args.datasets:
+    for ds in datasets:
         print(f"=== {ds} ===")
         t0 = time.time()
         try:
             if ds in LM_EVAL_TASKS:
-                res, json_path = run_lm_eval_task(ds, args, fewshot[ds], root_url)
+                res, json_path = run_lm_eval_task(
+                    ds, model_id, concurrency, fewshot_map[ds], limit,
+                    root_url, output_dir,
+                )
                 results[ds] = f"ok ({time.time() - t0:.0f}s)"
                 lm_scores[ds] = lm_eval_scores(res, ds)
                 lm_json_paths[ds] = str(json_path)
                 print(f"  results JSON: {json_path}")
             else:
-                ret = run_evalscope_task(ds, args, base_url, supported)
+                ret = run_evalscope_task(
+                    ds, model_id, judge_model_id, base_url, api_key,
+                    concurrency, output_dir, limit, use_cache,
+                    ignore_errors, max_tokens, bfcl_max_tokens,
+                    no_fc_model, bfcl_subsets, supported,
+                )
                 results[ds] = f"ok ({time.time() - t0:.0f}s)"
                 es_scores.update(extract_scores(ret))
         except Exception as e:  # noqa: BLE001
@@ -404,16 +380,11 @@ def main():
         for ds in es_tasks:
             for name, score, num in es_scores.get(ds, {}).get("metrics", []):
                 print(f"  {ds:<18} {name:<28} {score:.4f}")
-        # Report keys that differ from the dataset name (e.g. judge reports)
-        # are still shown, just not re-ordered.
         known = set(es_tasks)
         for bench, data in es_scores.items():
             if bench not in known:
                 for name, score, num in data.get("metrics", []):
                     print(f"  {bench:<18} {name:<28} {score:.4f}")
-        # With --ignore-errors, errored samples are excluded from the
-        # reported score. Show the conservative "errored counts as failed"
-        # score (correct / requested) for any benchmark with errors.
         adjusted = []
         for bench, data in es_scores.items():
             exec_tuple = data.get("exec")
@@ -431,10 +402,73 @@ def main():
             for bench, name, adj, succeeded, errored, requested in adjusted:
                 print(f"  {bench:<18} {name:<28} {adj:.4f}"
                       f"  ({errored} errored of {requested}, {succeeded} ok)")
-    print(f"\nReports: lm-eval JSONs under '{args.output_dir}/lm-eval/'; EvalScope "
-          f"writes one timestamped folder per dataset under '{args.output_dir}/'")
-    print("  each contains configs/, logs/eval_log.log, predictions/,")
-    print("  reports/<model_id>/<dataset>.json, reviews/ and an HTML report")
+    print(f"\nReports: lm-eval JSONs under '{output_dir}/lm-eval/'; EvalScope "
+          f"writes one timestamped folder per dataset under '{output_dir}/'")
+
+    return {
+        "results": results,
+        "lm_scores": lm_scores,
+        "es_scores": es_scores,
+        "output_dir": str(output_dir),
+    }
+
+
+# ---------------------------------------------------------------------------
+# Standalone entry point (backward-compatible `run-evals` CLI)
+# ---------------------------------------------------------------------------
+
+def parse_args(argv=None):
+    p = argparse.ArgumentParser(
+        description="Run the benchmark suite against a llama.cpp router server.",
+        formatter_class=argparse.ArgumentDefaultsHelpFormatter,
+    )
+    p.add_argument("--host", default="127.0.0.1")
+    p.add_argument("--port", type=int, default=8080)
+    p.add_argument("--base-url", default=None)
+    p.add_argument("--model-id", required=True,
+                   help="Router model id of the model under test")
+    p.add_argument("--judge-model-id", required=True,
+                   help="Router model id of the MT-Bench judge")
+    p.add_argument("--api-key", default="EMPTY")
+    p.add_argument("--concurrency", "--eval-batch-size", dest="concurrency",
+                   type=int, default=4)
+    p.add_argument("--datasets", nargs="+", choices=ALL_DATASETS,
+                   default=DEFAULT_DATASETS)
+    p.add_argument("--limit", type=int, default=None)
+    p.add_argument("--output-dir", default=None,
+                   help="Default: ./results/<model-id>")
+    p.add_argument("--use-cache", default=None)
+    p.add_argument("--ignore-errors", action="store_true")
+    p.add_argument("--max-tokens", type=int, default=4096)
+    p.add_argument("--bfcl-max-tokens", type=int, default=8192)
+    p.add_argument("--no-fc-model", action="store_true")
+    p.add_argument("--bfcl-subsets", nargs="+", default=DEFAULT_BFCL_SUBSETS)
+    p.add_argument("--fewshot", default="{}")
+    p.add_argument("--http-logs", action="store_true")
+    return p.parse_args(argv)
+
+
+def main(argv=None):
+    args = parse_args(argv)
+    base_url = args.base_url or f"http://{args.host}:{args.port}/v1"
+    run_suite(
+        model_id=args.model_id,
+        judge_model_id=args.judge_model_id,
+        base_url=base_url,
+        api_key=args.api_key,
+        concurrency=args.concurrency,
+        datasets=args.datasets,
+        limit=args.limit,
+        output_dir=args.output_dir,
+        use_cache=args.use_cache,
+        ignore_errors=args.ignore_errors,
+        max_tokens=args.max_tokens,
+        bfcl_max_tokens=args.bfcl_max_tokens,
+        no_fc_model=args.no_fc_model,
+        bfcl_subsets=args.bfcl_subsets,
+        fewshot=json.loads(args.fewshot),
+        http_logs=args.http_logs,
+    )
 
 
 if __name__ == "__main__":

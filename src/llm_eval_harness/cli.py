@@ -1,0 +1,304 @@
+#!/usr/bin/env python
+"""llm-eval-harness: unified CLI for the benchmark harness.
+
+Subcommands:
+    run    Download models, start the router server, run the eval suite,
+           then stop the server. (The full pipeline in one command.)
+    serve  Download models and start the router server (blocks until
+           Ctrl+C). Use this when you want to run evals separately.
+    eval   Run the eval suite against an already-running server.
+
+Examples:
+    # Full pipeline (smoke test):
+    llm-eval-harness run --model unsloth/Qwen3-4B-Instruct-2507-GGUF:Q4_K_M --limit 10
+
+    # Full suite:
+    llm-eval-harness run --model unsloth/Qwen3-4B-Instruct-2507-GGUF:Q4_K_M
+
+    # Start server only, then eval separately:
+    llm-eval-harness serve --model unsloth/Qwen3-4B-Instruct-2507-GGUF:Q4_K_M &
+    llm-eval-harness eval --model-id unsloth__Qwen3-4B-Instruct-2507-GGUF__Q4_K_M \
+        --judge-model-id AtlaAI__Selene-1-Mini-Llama-3.1-8B-Q4_K_M-GGUF__selene-1-mini-llama-3.1-8b-q4_k_m.gguf
+"""
+
+from __future__ import annotations
+
+import argparse
+import json
+import signal
+import sys
+
+from .config import DEFAULT_JUDGE_SPEC, HarnessConfig, ModelSpec
+from .models import ensure_models, model_id_from_spec
+from .run_evals import (
+    ALL_DATASETS,
+    DEFAULT_BFCL_SUBSETS,
+    DEFAULT_DATASETS,
+    run_suite,
+)
+
+
+# ---------------------------------------------------------------------------
+# Argument parser construction
+# ---------------------------------------------------------------------------
+
+def _add_server_args(p: argparse.ArgumentParser) -> None:
+    """Server / model / download options shared by `run` and `serve`."""
+    p.add_argument("--model", required=True,
+                   help="Target model: HF repo[:QUANT_OR_FILE.gguf] or local "
+                        ".gguf path, e.g. unsloth/Qwen3-4B-Instruct-2507-GGUF:Q4_K_M")
+    p.add_argument("--judge-model", default=DEFAULT_JUDGE_SPEC,
+                   help="Judge model (MT-Bench), same format as --model")
+    p.add_argument("--host", default=None, help="Server host (default 127.0.0.1)")
+    p.add_argument("--port", type=int, default=None, help="Server port (default 8080)")
+    p.add_argument("--api-key", default=None, help="API key for the server")
+    p.add_argument("--llama-server-bin", default=None,
+                   help="Path to llama-server binary. If omitted, "
+                        "$LLAMA_SERVER_BIN is tried first, then 'llama-server' "
+                        "on PATH.")
+    p.add_argument("--target-slots", type=int, default=None,
+                   help="Parallel slots for the target model (default 4)")
+    p.add_argument("--target-ctx-per-slot", type=int, default=None,
+                   help="Context per slot for the target model (default 32768)")
+    p.add_argument("--target-reasoning", default=None,
+                   choices=["off", "on", "auto"],
+                   help="Reasoning mode for the target model (default off)")
+    p.add_argument("--judge-slots", type=int, default=None,
+                   help="Parallel slots for the judge model (default 2)")
+    p.add_argument("--judge-ctx-per-slot", type=int, default=None,
+                   help="Context per slot for the judge model (default 8192)")
+    p.add_argument("--models-max", type=int, default=None,
+                   help="Max models resident in VRAM (default 1)")
+    p.add_argument("--memory-margin", type=int, default=None,
+                   help="MiB kept free per device (default 512)")
+    p.add_argument("--ngl", type=int, default=None,
+                   help="GPU layers to offload (default 999)")
+    p.add_argument("--concurrency", type=int, default=None,
+                   help="Concurrent eval requests (default 4; keep <= target slots)")
+
+
+def _add_eval_args(p: argparse.ArgumentParser) -> None:
+    """Eval-suite options shared by `run` and `eval`."""
+    p.add_argument("--datasets", nargs="+", choices=ALL_DATASETS,
+                   default=DEFAULT_DATASETS, help="Benchmarks to run")
+    p.add_argument("--limit", type=int, default=None,
+                   help="Samples per dataset, for smoke tests")
+    p.add_argument("--use-cache", default=None,
+                   help="EvalScope only: output dir of a previous run, to resume from")
+    p.add_argument("--ignore-errors", action="store_true",
+                   help="EvalScope only: skip samples that error out")
+    p.add_argument("--max-tokens", type=int, default=4096,
+                   help="EvalScope only: generation cap for standard benchmarks")
+    p.add_argument("--bfcl-max-tokens", type=int, default=8192,
+                   help="EvalScope only: generation cap for BFCL v3")
+    p.add_argument("--no-fc-model", action="store_true",
+                   help="EvalScope only: target has no native tool calling")
+    p.add_argument("--bfcl-subsets", nargs="+", default=DEFAULT_BFCL_SUBSETS,
+                   help="EvalScope only: BFCL v3 subsets to run")
+    p.add_argument("--fewshot", default="{}",
+                   help="JSON dict of lm-eval task -> num_fewshot overrides")
+    p.add_argument("--http-logs", action="store_true",
+                   help="Keep per-request httpx INFO logs")
+
+
+def build_parser() -> argparse.ArgumentParser:
+    p = argparse.ArgumentParser(
+        prog="llm-eval-harness",
+        description="Benchmark harness for llama.cpp router servers: download "
+                    "models, start the server, and run evals — all from one CLI.",
+        formatter_class=argparse.ArgumentDefaultsHelpFormatter,
+    )
+    sub = p.add_subparsers(dest="command", required=True)
+
+    run_p = sub.add_parser("run", help="Download, start server, run evals, stop server")
+    _add_server_args(run_p)
+    _add_eval_args(run_p)
+
+    serve_p = sub.add_parser("serve", help="Download models and start the server (blocks)")
+    _add_server_args(serve_p)
+
+    eval_p = sub.add_parser("eval", help="Run evals against an already-running server")
+    eval_p.add_argument("--model-id", required=True,
+                        help="Router model id of the model under test")
+    eval_p.add_argument("--judge-model-id", required=True,
+                        help="Router model id of the MT-Bench judge")
+    eval_p.add_argument("--host", default="127.0.0.1")
+    eval_p.add_argument("--port", type=int, default=8080)
+    eval_p.add_argument("--base-url", default=None)
+    eval_p.add_argument("--api-key", default="EMPTY")
+    eval_p.add_argument("--concurrency", type=int, default=4)
+    eval_p.add_argument("--output-dir", default=None,
+                        help="Default: ./results/<model-id>")
+    _add_eval_args(eval_p)
+
+    return p
+
+
+# ---------------------------------------------------------------------------
+# Config building from parsed args
+# ---------------------------------------------------------------------------
+
+def _build_config(args) -> HarnessConfig:
+    """Build a HarnessConfig from CLI args, letting env vars fill gaps."""
+    overrides: dict = {}
+    if getattr(args, "host", None):
+        overrides["host"] = args.host
+    if getattr(args, "port", None):
+        overrides["port"] = args.port
+    if getattr(args, "api_key", None):
+        overrides["api_key"] = args.api_key
+    if getattr(args, "llama_server_bin", None):
+        overrides["llama_server_bin"] = args.llama_server_bin
+    if getattr(args, "models_max", None):
+        overrides["models_max"] = args.models_max
+    if getattr(args, "memory_margin", None):
+        overrides["memory_margin"] = args.memory_margin
+    if getattr(args, "ngl", None):
+        overrides["ngl"] = args.ngl
+    if getattr(args, "concurrency", None):
+        overrides["concurrency"] = args.concurrency
+
+    cfg = HarnessConfig.from_env(
+        target_spec=args.model,
+        judge_spec=args.judge_model,
+        **overrides,
+    )
+    # Per-model slot/ctx/reasoning overrides.
+    if getattr(args, "target_slots", None):
+        cfg.target.slots = args.target_slots
+    if getattr(args, "target_ctx_per_slot", None):
+        cfg.target.ctx_per_slot = args.target_ctx_per_slot
+    if getattr(args, "target_reasoning", None):
+        cfg.target.reasoning = args.target_reasoning
+    if getattr(args, "judge_slots", None):
+        cfg.judge.slots = args.judge_slots
+    if getattr(args, "judge_ctx_per_slot", None):
+        cfg.judge.ctx_per_slot = args.judge_ctx_per_slot
+    return cfg
+
+
+# ---------------------------------------------------------------------------
+# Subcommand handlers
+# ---------------------------------------------------------------------------
+
+def cmd_run(args) -> int:
+    """Full pipeline: download → start server → run evals → stop server."""
+    cfg = _build_config(args)
+    if not cfg.target.spec:
+        print("ERROR: --model is required.", file=sys.stderr)
+        return 1
+
+    print("== Step 1/3: resolving models ==")
+    target_local, judge_local, target_id, judge_id = ensure_models(cfg)
+    print(f"  target model id: {target_id}")
+    print(f"  judge  model id: {judge_id}")
+    print(f"  target file: {target_local}")
+    print(f"  judge  file: {judge_local}")
+
+    print("\n== Step 2/3: starting server ==")
+    from .server import start_server, stop_server
+    proc = start_server(cfg, target_local, judge_local, target_id, judge_id)
+    try:
+        print("\n== Step 3/3: running evals ==")
+        output_dir = cfg.results_dir_for(target_id)
+        run_suite(
+            model_id=target_id,
+            judge_model_id=judge_id,
+            base_url=cfg.base_url,
+            api_key=cfg.api_key or "EMPTY",
+            concurrency=cfg.concurrency,
+            datasets=args.datasets,
+            limit=args.limit,
+            output_dir=output_dir,
+            use_cache=args.use_cache,
+            ignore_errors=args.ignore_errors,
+            max_tokens=args.max_tokens,
+            bfcl_max_tokens=args.bfcl_max_tokens,
+            no_fc_model=args.no_fc_model,
+            bfcl_subsets=args.bfcl_subsets,
+            fewshot=json.loads(args.fewshot),
+            http_logs=args.http_logs,
+        )
+    finally:
+        print("\n== Stopping server ==")
+        stop_server(proc)
+    return 0
+
+
+def cmd_serve(args) -> int:
+    """Download models and start the server; block until interrupted."""
+    cfg = _build_config(args)
+    if not cfg.target.spec:
+        print("ERROR: --model is required.", file=sys.stderr)
+        return 1
+
+    print("== Resolving models ==")
+    target_local, judge_local, target_id, judge_id = ensure_models(cfg)
+    print(f"  target model id: {target_id}")
+    print(f"  judge  model id: {judge_id}")
+
+    from .server import start_server, stop_server
+    proc = start_server(cfg, target_local, judge_local, target_id, judge_id)
+
+    def _handle_sigint(signum, frame):
+        print("\n== Stopping server ==")
+        stop_server(proc)
+        sys.exit(0)
+
+    signal.signal(signal.SIGINT, _handle_sigint)
+    signal.signal(signal.SIGTERM, _handle_sigint)
+    print("\nServer running. Press Ctrl+C to stop.")
+    try:
+        proc.wait()
+    except KeyboardInterrupt:
+        stop_server(proc)
+    return 0
+
+
+def cmd_eval(args) -> int:
+    """Run evals against an already-running server."""
+    base_url = args.base_url or f"http://{args.host}:{args.port}/v1"
+    output_dir = args.output_dir or None
+    if output_dir is None:
+        from .config import PROJECT_ROOT
+        output_dir = PROJECT_ROOT / "results" / args.model_id
+    run_suite(
+        model_id=args.model_id,
+        judge_model_id=args.judge_model_id,
+        base_url=base_url,
+        api_key=args.api_key,
+        concurrency=args.concurrency,
+        datasets=args.datasets,
+        limit=args.limit,
+        output_dir=output_dir,
+        use_cache=args.use_cache,
+        ignore_errors=args.ignore_errors,
+        max_tokens=args.max_tokens,
+        bfcl_max_tokens=args.bfcl_max_tokens,
+        no_fc_model=args.no_fc_model,
+        bfcl_subsets=args.bfcl_subsets,
+        fewshot=json.loads(args.fewshot),
+        http_logs=args.http_logs,
+    )
+    return 0
+
+
+# ---------------------------------------------------------------------------
+# Entry point
+# ---------------------------------------------------------------------------
+
+def main(argv=None) -> int:
+    parser = build_parser()
+    args = parser.parse_args(argv)
+    if args.command == "run":
+        return cmd_run(args)
+    elif args.command == "serve":
+        return cmd_serve(args)
+    elif args.command == "eval":
+        return cmd_eval(args)
+    parser.print_help()
+    return 1
+
+
+if __name__ == "__main__":
+    sys.exit(main())
