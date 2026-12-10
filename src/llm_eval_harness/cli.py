@@ -7,6 +7,8 @@ Subcommands:
     serve  Download models and start the router server (blocks until
            Ctrl+C). Use this when you want to run evals separately.
     eval   Run the eval suite against an already-running server.
+    report Build the unified JSON report for one model's results.
+    browser Generate the static model-browser website into ./report.
 
 Examples:
     # Full pipeline (smoke test):
@@ -144,6 +146,15 @@ def build_parser() -> argparse.ArgumentParser:
     report_p.add_argument("--output", default=None,
                           help="Report output path "
                                "(default: <results-dir>/report.json)")
+
+    browser_p = sub.add_parser(
+        "browser",
+        help="Generate the static model-browser website (plain HTML+JS) "
+             "from all ./results/<model-id>/report.json files")
+    browser_p.add_argument("--results-dir", default=None,
+                           help="Results root to scan (default: ./results)")
+    browser_p.add_argument("--output", default=None,
+                           help="Website output directory (default: ./report)")
 
     return p
 
@@ -317,6 +328,29 @@ def cmd_report(args) -> int:
     return 0
 
 
+def cmd_browser(args) -> int:
+    """Generate the static model-browser website into ./report."""
+    from pathlib import Path
+    from .config import PROJECT_ROOT
+    from .browser import build_browser
+    results_dir = Path(args.results_dir) if args.results_dir else PROJECT_ROOT / "results"
+    output_dir = Path(args.output) if args.output else PROJECT_ROOT / "report"
+    data = build_browser(results_dir, output_dir)
+    print(f"Model browser written to {output_dir}/")
+    print(f"  index.html, style.css, app.js, data.js")
+    print(f"  models: {len(data['models'])}")
+    for model in data["models"]:
+        cells = "  ".join(
+            f"{g['id']}={'' if model['groups'][g['id']] is None else format(model['groups'][g['id']], '.1f') + '%'}"
+            for g in data["groups"]
+        )
+        print(f"    {model['name']}  [{cells}]")
+    for name in data.get("skipped", []):
+        print(f"  skipped (unreadable report.json): {name}")
+    print(f"Open {output_dir / 'index.html'} in a browser.")
+    return 0
+
+
 def main(argv=None) -> int:
     parser = build_parser()
     args = parser.parse_args(argv)
@@ -328,6 +362,8 @@ def main(argv=None) -> int:
         return cmd_eval(args)
     elif args.command == "report":
         return cmd_report(args)
+    elif args.command == "browser":
+        return cmd_browser(args)
     parser.print_help()
     return 1
 

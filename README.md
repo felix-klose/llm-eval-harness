@@ -116,6 +116,23 @@ node also carries the eval results of the full group, and all metrics of a
 task are kept (e.g. `acc,none` + `acc_stderr,none`, or all four IFEval
 metrics).
 
+### Model browser website
+
+```bash
+.venv/bin/llm-eval-harness browser            # scans ./results, writes ./report
+.venv/bin/llm-eval-harness browser --output ./report
+```
+
+Generates a static, dependency-free website (plain HTML + CSS + vanilla JS)
+in `./report/` — open `./report/index.html` in a browser. The first page
+lists every evaluated model with the four task groups (General Intelligence:
+average of all remaining tasks, `acc_norm` where available else `acc`; Chat:
+MT-Bench on [1-10] scaled to a percentage; Instruction Following: IFEval
+average of prompt-/instruction-level strict accuracy; Tool Calling: BFCL v3
+accuracy). Clicking a group scaffolds down into the atomic tasks of the
+harness hierarchy. All values are percentages, tables are sortable by name
+or any value, and the site supports light/dark mode.
+
 ### Drive lm-eval directly
 
 ```bash

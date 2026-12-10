@@ -6,3 +6,4 @@ router-preset.ini
 **/__pycache__/
 .venv
 *.egg-info/
+report/
