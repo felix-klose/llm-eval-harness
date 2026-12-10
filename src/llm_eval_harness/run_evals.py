@@ -283,7 +283,7 @@ def run_suite(
     limit: int | None = None,
     output_dir: str | Path | None = None,
     use_cache: str | None = None,
-    ignore_errors: bool = False,
+    fail_on_error: bool = False,
     max_tokens: int = 4096,
     bfcl_max_tokens: int = 8192,
     no_fc_model: bool = False,
@@ -299,6 +299,7 @@ def run_suite(
     """
     if not http_logs:
         quiet_http_loggers()
+    ignore_errors = not fail_on_error
     root_url = base_url.rstrip("/").removesuffix("/v1")
     if datasets is None:
         datasets = list(DEFAULT_DATASETS)
@@ -396,8 +397,8 @@ def run_suite(
                     adjusted.append((bench, name, score * num / requested,
                                      succeeded, errored, requested))
         if adjusted:
-            print("\n  (with --ignore-errors, errored samples are excluded")
-            print("   from the scores above; conservative 'errored=failed'")
+            print("\n  (errored samples are excluded from the scores above")
+            print("   by default; conservative 'errored=failed'")
             print("   scores, i.e. correct / requested:)")
             for bench, name, adj, succeeded, errored, requested in adjusted:
                 print(f"  {bench:<18} {name:<28} {adj:.4f}"
@@ -447,7 +448,7 @@ def parse_args(argv=None):
     p.add_argument("--output-dir", default=None,
                    help="Default: ./results/<model-id>")
     p.add_argument("--use-cache", default=None)
-    p.add_argument("--ignore-errors", action="store_true")
+    p.add_argument("--fail-on-error", action="store_true")
     p.add_argument("--max-tokens", type=int, default=4096)
     p.add_argument("--bfcl-max-tokens", type=int, default=8192)
     p.add_argument("--no-fc-model", action="store_true")
@@ -470,7 +471,7 @@ def main(argv=None):
         limit=args.limit,
         output_dir=args.output_dir,
         use_cache=args.use_cache,
-        ignore_errors=args.ignore_errors,
+        fail_on_error=args.fail_on_error,
         max_tokens=args.max_tokens,
         bfcl_max_tokens=args.bfcl_max_tokens,
         no_fc_model=args.no_fc_model,

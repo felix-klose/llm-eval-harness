@@ -85,8 +85,9 @@ def _add_eval_args(p: argparse.ArgumentParser) -> None:
                    help="Samples per dataset, for smoke tests")
     p.add_argument("--use-cache", default=None,
                    help="EvalScope only: output dir of a previous run, to resume from")
-    p.add_argument("--ignore-errors", action="store_true",
-                   help="EvalScope only: skip samples that error out")
+    p.add_argument("--fail-on-error", action="store_true",
+                   help="EvalScope only: abort on errored samples "
+                        "(default: ignore errors)")
     p.add_argument("--max-tokens", type=int, default=4096,
                    help="EvalScope only: generation cap for standard benchmarks")
     p.add_argument("--bfcl-max-tokens", type=int, default=8192,
@@ -224,7 +225,7 @@ def cmd_run(args) -> int:
             limit=args.limit,
             output_dir=output_dir,
             use_cache=args.use_cache,
-            ignore_errors=args.ignore_errors,
+            fail_on_error=args.fail_on_error,
             max_tokens=args.max_tokens,
             bfcl_max_tokens=args.bfcl_max_tokens,
             no_fc_model=args.no_fc_model,
@@ -285,7 +286,7 @@ def cmd_eval(args) -> int:
         limit=args.limit,
         output_dir=output_dir,
         use_cache=args.use_cache,
-        ignore_errors=args.ignore_errors,
+        fail_on_error=args.fail_on_error,
         max_tokens=args.max_tokens,
         bfcl_max_tokens=args.bfcl_max_tokens,
         no_fc_model=args.no_fc_model,
