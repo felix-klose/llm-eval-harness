@@ -1,0 +1,25 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "llm-eval-harness"
+version = "0.1.0"
+description = "Benchmark harness for a llama.cpp router server: lm-eval-harness loglikelihood tasks plus EvalScope generation tasks (IFEval, MT-Bench, BFCL v3)."
+readme = "README.md"
+requires-python = ">=3.11"
+dependencies = [
+    "lm_eval>=0.4.13",
+    "evalscope[bfcl,ifeval]",
+    "bfcl-eval==2026.3.23",
+    "soundfile",
+    "requests",
+    "tqdm",
+]
+
+[project.scripts]
+run-evals = "llm_eval_harness.run_evals:main"
+lm-eval-llama-server = "llm_eval_harness.lm_eval_llama_server:main"
+
+[tool.setuptools.packages.find]
+where = ["src"]
