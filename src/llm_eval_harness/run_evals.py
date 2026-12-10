@@ -405,11 +405,20 @@ def run_suite(
     print(f"\nReports: lm-eval JSONs under '{output_dir}/lm-eval/'; EvalScope "
           f"writes one timestamped folder per dataset under '{output_dir}/'")
 
+    report_path = None
+    try:
+        from .report import write_report
+        report_path = str(write_report(output_dir, model_id=model_id))
+        print(f"Unified report: {report_path}")
+    except Exception as e:  # noqa: BLE001
+        print(f"[!] unified report generation failed: {e}", file=sys.stderr)
+
     return {
         "results": results,
         "lm_scores": lm_scores,
         "es_scores": es_scores,
         "output_dir": str(output_dir),
+        "report": report_path,
     }
 
 

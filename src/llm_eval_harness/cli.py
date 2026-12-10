@@ -131,6 +131,19 @@ def build_parser() -> argparse.ArgumentParser:
                         help="Default: ./results/<model-id>")
     _add_eval_args(eval_p)
 
+    report_p = sub.add_parser(
+        "report",
+        help="Build the unified JSON report for a model's results "
+             "(default: ./results/<model-id>/report.json)")
+    report_p.add_argument("--model-id", required=True,
+                          help="Router model id whose results dir to scan")
+    report_p.add_argument("--results-dir", default=None,
+                          help="Per-model results dir to scan "
+                               "(default: ./results/<model-id>)")
+    report_p.add_argument("--output", default=None,
+                          help="Report output path "
+                               "(default: <results-dir>/report.json)")
+
     return p
 
 
@@ -287,6 +300,22 @@ def cmd_eval(args) -> int:
 # Entry point
 # ---------------------------------------------------------------------------
 
+def cmd_report(args) -> int:
+    """Build the unified JSON report from an existing results dir."""
+    from .config import PROJECT_ROOT
+    from .report import write_report
+    results_dir = args.results_dir or PROJECT_ROOT / "results" / args.model_id
+    path = write_report(results_dir, args.output, model_id=args.model_id)
+    report = json.loads(path.read_text(encoding="utf-8"))
+    print(f"Unified report written to {path}")
+    for name, node in report.get("benchmarks", {}).items():
+        n_sub = len(node.get("subtasks", {}))
+        n_metrics = len(node.get("metrics", {}))
+        print(f"  {name:<18} engine={node.get('engine'):<10} "
+              f"metrics={n_metrics} subtasks={n_sub}")
+    return 0
+
+
 def main(argv=None) -> int:
     parser = build_parser()
     args = parser.parse_args(argv)
@@ -296,6 +325,8 @@ def main(argv=None) -> int:
         return cmd_serve(args)
     elif args.command == "eval":
         return cmd_eval(args)
+    elif args.command == "report":
+        return cmd_report(args)
     parser.print_help()
     return 1
 

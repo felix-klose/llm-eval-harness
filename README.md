@@ -106,6 +106,16 @@ by replacing `/` and `:` with `__`:
 These ids are used as the preset section names (the `model` field clients
 send) and as the results subdirectory under `./results/`.
 
+### Unified report
+
+Every run writes a unified JSON report to `./results/<model-id>/report.json`
+(regenerate anytime with `llm-eval-harness report --model-id <model-id>`).
+It merges all benchmarks into one file: groups are scaffolded into their
+subtasks (`mmlu -> mmlu_stem -> mmlu_abstract_algebra -> ...`), every group
+node also carries the eval results of the full group, and all metrics of a
+task are kept (e.g. `acc,none` + `acc_stderr,none`, or all four IFEval
+metrics).
+
 ### Drive lm-eval directly
 
 ```bash
