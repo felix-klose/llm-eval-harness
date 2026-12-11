@@ -98,6 +98,7 @@ def run_lm_eval_tasks_gguf(
     limit: int | None = None,
     output_dir: str | Path,
     device: str | None = None,
+    batch_size: str | int = "auto",
 ) -> dict:
     """Run lm-eval loglikelihood tasks locally on a GGUF file.
 
@@ -120,7 +121,8 @@ def run_lm_eval_tasks_gguf(
     lm = model = tokenizer = None
     summary = {"results": {}, "scores": {}, "json_paths": {}}
     try:
-        lm, model, tokenizer = load_gguf_hflm(gguf_path, device=device)
+        lm, model, tokenizer = load_gguf_hflm(gguf_path, device=device,
+                                             batch_size=batch_size)
         if torch.cuda.is_available():
             logger.info("VRAM allocated after model load: %.2f GiB",
                         torch.cuda.memory_allocated() / 2**30)

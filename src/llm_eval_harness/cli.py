@@ -7,6 +7,8 @@ Subcommands:
            it, then stop the server. (The full pipeline in one command.)
     serve  Download models and start the router server (blocks until
            Ctrl+C). Use this when you want to run evals separately.
+    find-slots  Probe the maximum parallel slots for the target model
+           without OOM, then print the recommended --target-slots value.
     eval   Run the eval suite against an already-running server.
     report Build the unified JSON report for one model's results.
     browser Generate the static model-browser website into ./report.
@@ -84,8 +86,12 @@ def _add_server_args(p: argparse.ArgumentParser) -> None:
                    help="MiB kept free per device (default 512)")
     p.add_argument("--ngl", type=int, default=None,
                    help="GPU layers to offload (default 999)")
-    p.add_argument("--concurrency", type=int, default=None,
-                   help="Concurrent eval requests (default 4; keep <= target slots)")
+    p.add_argument("--target-batch-size", type=int, default=None,
+                   help="Prompt-processing batch size for the target model "
+                        "(default: auto — llama.cpp server default)")
+    p.add_argument("--judge-batch-size", type=int, default=None,
+                   help="Prompt-processing batch size for the judge model "
+                        "(default: auto — llama.cpp server default)")
 
 
 def _add_eval_args(p: argparse.ArgumentParser) -> None:
@@ -111,6 +117,9 @@ def _add_eval_args(p: argparse.ArgumentParser) -> None:
                    help="JSON dict of lm-eval task -> num_fewshot overrides")
     p.add_argument("--http-logs", action="store_true",
                    help="Keep per-request httpx INFO logs")
+    p.add_argument("--log-likelihood-batch-size", default="auto",
+                   help="lm-eval only: HFLM batch size for the local GGUF "
+                        "loglikelihood phase — 'auto' or an int (default auto)")
 
 
 def build_parser() -> argparse.ArgumentParser:
@@ -129,6 +138,17 @@ def build_parser() -> argparse.ArgumentParser:
     serve_p = sub.add_parser("serve", help="Download models and start the server (blocks)")
     _add_server_args(serve_p)
 
+    find_p = sub.add_parser(
+        "find-slots",
+        help="Probe the maximum parallel slots the target model can be "
+             "served with without going OOM (restarts the server per probe)")
+    _add_server_args(find_p)
+    find_p.add_argument("--max-cap", type=int, default=64,
+                        help="Never probe above this many slots (default 64)")
+    find_p.add_argument("--probe-tokens", type=int, default=None,
+                        help="Prompt length per probe request in tokens "
+                             "(default: target ctx-per-slot)")
+
     eval_p = sub.add_parser("eval", help="Run evals against an already-running server")
     eval_p.add_argument("--model-id", required=True,
                         help="Router model id of the model under test")
@@ -138,7 +158,9 @@ def build_parser() -> argparse.ArgumentParser:
     eval_p.add_argument("--port", type=int, default=8080)
     eval_p.add_argument("--base-url", default=None)
     eval_p.add_argument("--api-key", default="EMPTY")
-    eval_p.add_argument("--concurrency", type=int, default=4)
+    eval_p.add_argument("--target-slots", type=int, default=4,
+                        help="Slots the server runs the target model with; "
+                             "used as the eval concurrency (default 4)")
     eval_p.add_argument("--output-dir", default=None,
                         help="Default: ./results/<alias derived from --model-id>")
     eval_p.add_argument("--target-gguf", default=None,
@@ -194,8 +216,10 @@ def _build_config(args) -> HarnessConfig:
         overrides["memory_margin"] = args.memory_margin
     if getattr(args, "ngl", None):
         overrides["ngl"] = args.ngl
-    if getattr(args, "concurrency", None):
-        overrides["concurrency"] = args.concurrency
+    if getattr(args, "target_batch_size", None):
+        overrides["target_batch_size"] = args.target_batch_size
+    if getattr(args, "judge_batch_size", None):
+        overrides["judge_batch_size"] = args.judge_batch_size
 
     cfg = HarnessConfig.from_env(
         target_spec=args.model,
@@ -213,6 +237,10 @@ def _build_config(args) -> HarnessConfig:
         cfg.judge.slots = args.judge_slots
     if getattr(args, "judge_ctx_per_slot", None):
         cfg.judge.ctx_per_slot = args.judge_ctx_per_slot
+    if getattr(args, "target_batch_size", None):
+        cfg.target.batch_size = args.target_batch_size
+    if getattr(args, "judge_batch_size", None):
+        cfg.judge.batch_size = args.judge_batch_size
     return cfg
 
 
@@ -236,6 +264,9 @@ def _run_local_lm_phase(args, lm_tasks, target_gguf, output_dir) -> None:
 
     fewshot = dict(DEFAULT_FEWSHOT)
     fewshot.update(json.loads(args.fewshot))
+    batch_size = args.log_likelihood_batch_size
+    if isinstance(batch_size, str) and batch_size.isdigit():
+        batch_size = int(batch_size)
     print(f"\n== lm-eval loglikelihood tasks on local GGUF: {target_gguf} ==")
     run_lm_eval_tasks_gguf(
         tasks=lm_tasks,
@@ -243,6 +274,7 @@ def _run_local_lm_phase(args, lm_tasks, target_gguf, output_dir) -> None:
         fewshot_map=fewshot,
         limit=args.limit,
         output_dir=output_dir,
+        batch_size=batch_size,
     )
 
 
@@ -287,7 +319,7 @@ def cmd_run(args) -> int:
                 judge_model_id=judge_id,
                 base_url=cfg.base_url,
                 api_key=cfg.api_key or "EMPTY",
-                concurrency=cfg.concurrency,
+                concurrency=cfg.target.slots,
                 datasets=server_tasks,
                 limit=args.limit,
                 output_dir=output_dir,
@@ -339,6 +371,38 @@ def cmd_serve(args) -> int:
     return 0
 
 
+def cmd_find_slots(args) -> int:
+    """Probe the max OOM-free slot count for the target model."""
+    cfg = _build_config(args)
+    if not cfg.target.spec:
+        print("ERROR: --model is required.", file=sys.stderr)
+        return 1
+
+    print("== Resolving models ==")
+    target_local, judge_local, target_id, judge_id = ensure_models(cfg)
+    print(f"  target model id: {target_id}")
+    print(f"  target file: {target_local}")
+
+    from .slots import find_max_slots
+    results = {}
+    for role in ("target", "judge"):
+        print(f"\n== Probing max slots for the {role} model ==")
+        results[role] = find_max_slots(
+            cfg, role, target_local, judge_local, target_id, judge_id,
+            max_cap=args.max_cap, probe_tokens=args.probe_tokens,
+        )
+    target_max, judge_max = results["target"], results["judge"]
+    print(f"\nMax slots without OOM: target={target_max}, judge={judge_max}")
+    if target_max > 0:
+        print(f"Use them with: --target-slots {target_max} "
+              f"--judge-slots {judge_max}")
+    if target_max == 0:
+        print("Even 1 target slot failed — check the server log for OOM "
+              "details.")
+        return 1
+    return 0
+
+
 def cmd_eval(args) -> int:
     """Run evals; the lm-eval loglikelihood tasks run locally on the GGUF,
     the generation tasks against an already-running server."""
@@ -365,7 +429,7 @@ def cmd_eval(args) -> int:
             judge_model_id=args.judge_model_id,
             base_url=base_url,
             api_key=args.api_key,
-            concurrency=args.concurrency,
+            concurrency=args.target_slots,
             datasets=es_tasks,
             limit=args.limit,
             output_dir=output_dir,
@@ -433,6 +497,8 @@ def main(argv=None) -> int:
         return cmd_run(args)
     elif args.command == "serve":
         return cmd_serve(args)
+    elif args.command == "find-slots":
+        return cmd_find_slots(args)
     elif args.command == "eval":
         return cmd_eval(args)
     elif args.command == "report":

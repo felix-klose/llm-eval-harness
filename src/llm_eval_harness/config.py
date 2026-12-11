@@ -2,9 +2,9 @@
 
 Everything that used to be scattered across start-server.sh env vars and
 run_evals.py CLI flags lives here in one place: server address, per-model
-serving parameters, eval concurrency, and filesystem paths. Both the
-server lifecycle (server.py) and the eval runner (run_evals.py) read from
-a single HarnessConfig instance.
+serving parameters, and filesystem paths. Both the server lifecycle
+(server.py) and the eval runner (run_evals.py) read from a single
+HarnessConfig instance.
 """
 
 from __future__ import annotations
@@ -38,6 +38,10 @@ class ModelSpec:
     ctx_per_slot: int = 32768
     reasoning: str = "off"
     temp: float | None = None  # None = server default (only judge sets 0.0)
+    # Prompt-processing batch size (llama.cpp `batch-size`). None = auto:
+    # the key is omitted from the router preset and the server default
+    # applies.
+    batch_size: int | None = None
 
     @property
     def total_ctx(self) -> int:
@@ -64,9 +68,6 @@ class HarnessConfig:
             spec=DEFAULT_JUDGE_SPEC, slots=2, ctx_per_slot=8192, temp=0.0,
         )
     )
-
-    # --- eval -------------------------------------------------------------
-    concurrency: int = 4
 
     # --- paths (all inside the project directory) -------------------------
     models_dir: Path = field(default_factory=lambda: PROJECT_ROOT / "models")
@@ -99,7 +100,7 @@ class HarnessConfig:
             PORT, HOST, API_KEY, LLAMA_SERVER_BIN, MODELS_MAX,
             MEMORY_MARGIN, NGL, TARGET_MODEL, JUDGE_MODEL,
             TARGET_SLOTS, JUDGE_SLOTS, TARGET_CTX_PER_SLOT,
-            JUDGE_CTX_PER_SLOT, CONCURRENCY
+            JUDGE_CTX_PER_SLOT, TARGET_BATCH_SIZE, JUDGE_BATCH_SIZE
         Explicit keyword arguments win over env vars.
         """
         def env(name: str, default):
@@ -110,6 +111,15 @@ class HarnessConfig:
                 return int(os.environ.get(name, default))
             except (TypeError, ValueError):
                 return default
+
+        def env_int_or_none(name: str) -> int | None:
+            raw = os.environ.get(name)
+            if raw is None or raw == "":
+                return None
+            try:
+                return int(raw)
+            except ValueError:
+                return None
 
         target_spec = overrides.pop("target_spec", None) or env("TARGET_MODEL", "")
         judge_spec = overrides.pop("judge_spec", None) or env(
@@ -123,6 +133,9 @@ class HarnessConfig:
                 "target_ctx_per_slot", env_int("TARGET_CTX_PER_SLOT", 32768)
             ),
             reasoning=overrides.pop("target_reasoning", env("TARGET_REASONING", "off")),
+            batch_size=overrides.pop(
+                "target_batch_size", env_int_or_none("TARGET_BATCH_SIZE")
+            ),
         )
         judge = ModelSpec(
             spec=judge_spec,
@@ -132,6 +145,9 @@ class HarnessConfig:
             ),
             reasoning=overrides.pop("judge_reasoning", env("JUDGE_REASONING", "off")),
             temp=0.0,
+            batch_size=overrides.pop(
+                "judge_batch_size", env_int_or_none("JUDGE_BATCH_SIZE")
+            ),
         )
 
         cfg = cls(
@@ -148,7 +164,6 @@ class HarnessConfig:
             ngl=overrides.pop("ngl", env_int("NGL", 999)),
             target=target,
             judge=judge,
-            concurrency=overrides.pop("concurrency", env_int("CONCURRENCY", 4)),
         )
         # Any remaining overrides are applied as attribute sets.
         for key, value in overrides.items():

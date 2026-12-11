@@ -77,6 +77,10 @@ def build_preset(
         f"parallel = {config.target.slots}",
         f"ngl = {config.ngl}",
         f"reasoning = {config.target.reasoning}",
+    ]
+    if config.target.batch_size is not None:
+        lines.append(f"batch-size = {config.target.batch_size}")
+    lines += [
         "",
         f"[{judge_id}]",
         f"model = {judge_local}",
@@ -84,6 +88,8 @@ def build_preset(
         f"parallel = {config.judge.slots}",
         f"ngl = {config.ngl}",
     ]
+    if config.judge.batch_size is not None:
+        lines.append(f"batch-size = {config.judge.batch_size}")
     if config.judge.temp is not None:
         lines.append(f"temp = {config.judge.temp}")
     lines.append(f"reasoning = {config.judge.reasoning}")
@@ -163,7 +169,9 @@ def start_server(
             log_file.close()
             raise SystemExit(1)
         print(f"Server ready at http://{config.host}:{config.port} "
-              f"(models: {target_id}, {judge_id})")
+              f"(models: {target_id}, {judge_id}; "
+              f"target slots={config.target.slots} ctx/slot={config.target.ctx_per_slot}, "
+              f"judge slots={config.judge.slots} ctx/slot={config.judge.ctx_per_slot})")
 
     # Keep the file handle attached to the process so it stays open.
     proc._log_file = log_file  # type: ignore[attr-defined]

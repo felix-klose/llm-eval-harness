@@ -153,4 +153,5 @@ harness hierarchy. All values are percentages, tables are sortable by name
 or any value, and the site supports light/dark mode.
 
 See `llm-eval-harness --help` and `llm-eval-harness <subcommand> --help`
-for all options (port, slots, ctx-per-slot, concurrency, etc.).
+for all options (port, slots, ctx-per-slot, batch sizes, etc.).
+EvalScope concurrency is always set to the target model's slot count.

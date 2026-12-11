@@ -394,8 +394,9 @@ def parse_args(argv=None):
     p.add_argument("--judge-model-id", required=True,
                    help="Router model id of the MT-Bench judge")
     p.add_argument("--api-key", default="EMPTY")
-    p.add_argument("--concurrency", "--eval-batch-size", dest="concurrency",
-                   type=int, default=4)
+    p.add_argument("--target-slots", type=int, default=4,
+                   help="Slots the server runs the target model with; "
+                        "used as the eval concurrency")
     p.add_argument("--datasets", nargs="+", choices=EVALSCOPE_TASKS,
                    default=list(EVALSCOPE_TASKS))
     p.add_argument("--limit", type=int, default=None)
@@ -420,7 +421,7 @@ def main(argv=None):
         judge_model_id=args.judge_model_id,
         base_url=base_url,
         api_key=args.api_key,
-        concurrency=args.concurrency,
+        concurrency=args.target_slots,
         datasets=args.datasets,
         limit=args.limit,
         output_dir=args.output_dir,
