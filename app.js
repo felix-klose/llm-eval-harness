@@ -250,8 +250,9 @@
         var parts = Object.keys(n.metrics).map(function (k) { return k + ": " + fmt(n.metrics[k]); });
         if (parts.length) tip = ' title="' + esc(parts.join("\n")) + '"';
       }
+      var help = n.desc ? '<span class="help" data-tip="' + esc(n.desc) + '">?</span>' : "";
       html += '<tr class="' + (drillable ? "clickable" : "") + '" data-name="' + esc(n.name) + '">';
-      html += '<td class="name">' + esc(displayName(n)) + (drillable ? '<span class="drill">▸</span>' : "") + "</td>";
+      html += '<td class="name">' + esc(displayName(n)) + help + (drillable ? '<span class="drill">▸</span>' : "") + "</td>";
       html += "<td" + tip + ">" + cellHtml(n.value === undefined ? null : n.value, group.color) + "</td>";
       html += "</tr>";
     });
@@ -275,8 +276,35 @@
     });
   }
 
+  /* ---------- hover tooltip ---------- */
+  // The tooltip element lives on <body>, not inside the table card, so the
+  // card's overflow-x cannot clip it.
+  var tipEl = document.getElementById("tooltip");
+  function hideTip() { if (tipEl) tipEl.classList.remove("show"); }
+  function showTip(el) {
+    if (!tipEl) return;
+    tipEl.textContent = el.getAttribute("data-tip") || "";
+    tipEl.classList.add("show");
+    var r = el.getBoundingClientRect();
+    var tw = tipEl.offsetWidth, th = tipEl.offsetHeight;
+    var left = Math.min(Math.max(8, r.left + r.width / 2 - tw / 2), window.innerWidth - tw - 8);
+    var top = r.top - th - 8;
+    if (top < 8) top = r.bottom + 8;
+    tipEl.style.left = left + "px";
+    tipEl.style.top = top + "px";
+  }
+  main.addEventListener("mouseover", function (e) {
+    var t = e.target && e.target.closest ? e.target.closest(".help") : null;
+    if (t && t.getAttribute("data-tip")) showTip(t); else hideTip();
+  });
+  main.addEventListener("mouseout", function (e) {
+    if (e.target && e.target.closest && e.target.closest(".help")) hideTip();
+  });
+  window.addEventListener("scroll", hideTip, true);
+
   /* ---------- routing ---------- */
   function route() {
+    hideTip();
     var hash = location.hash || "#/";
     var parts = hash.replace(/^#\/?/, "").split("/").map(decodeURIComponent);
     if (parts[0] === "model" && parts[1] && modelById(parts[1])) {
