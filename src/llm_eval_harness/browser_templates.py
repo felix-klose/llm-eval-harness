@@ -176,6 +176,8 @@ tbody td { padding: 10px 14px; border-bottom: 1px solid var(--border); }
 tbody tr:last-child td { border-bottom: none; }
 tbody tr:hover { background: var(--hover); }
 td.name { font-weight: 600; white-space: nowrap; }
+a.model-link { color: inherit; text-decoration: none; }
+a.model-link:hover { color: var(--link); text-decoration: underline; }
 td.name .drill {
   display: inline-block;
   margin-left: 8px;
@@ -281,13 +283,7 @@ APP_JS = r'''/* Model Browser — vanilla JS SPA with hash routing. */
     return nodes;
   }
   function hasChildren(node) { return !!(node && node.children && node.children.length); }
-  function displayName(row) {
-    for (var id in row.nodes) {
-      var n = row.nodes[id];
-      if (n && n.label) return n.label;
-    }
-    return row.name;
-  }
+  function displayName(node) { return (node && node.label) || node.name; }
 
   function sortIndicator(key) {
     if (state.sortKey !== key) return '<span class="arrow"></span>';
@@ -339,7 +335,7 @@ APP_JS = r'''/* Model Browser — vanilla JS SPA with hash routing. */
   function renderHome() {
     setCrumbs([{ label: "All models", href: "#/" }]);
     var html = '<h1 class="page-title">Evaluated models</h1>';
-    html += '<p class="page-sub">Click a group name or value to drill into its tasks. Generated ' +
+    html += '<p class="page-sub">Click a model name to open its overview, or a value to drill into that group for that model. Generated ' +
       esc(DATA.generated_at || "") + ".</p>";
     html += '<div class="group-cards">';
     DATA.groups.forEach(function (g) {
@@ -371,10 +367,10 @@ APP_JS = r'''/* Model Browser — vanilla JS SPA with hash routing. */
     });
     rows.forEach(function (m) {
       html += "<tr>";
-      html += '<td class="name">' + esc(m.name) + "</td>";
+      html += '<td class="name"><a class="model-link" href="#/model/' + encodeURIComponent(m.id) + '">' + esc(m.name) + "</a></td>";
       DATA.groups.forEach(function (g) {
         var v = m.groups[g.id];
-        html += '<td data-group="' + esc(g.id) + '" style="cursor:pointer" title="Open ' + esc(g.name) + '">' +
+        html += '<td data-model="' + esc(m.id) + '" data-group="' + esc(g.id) + '" style="cursor:pointer" title="Open ' + esc(g.name) + ' for ' + esc(m.name) + '">' +
           cellHtml(v, g.color) + "</td>";
       });
       html += "</tr>";
@@ -385,70 +381,104 @@ APP_JS = r'''/* Model Browser — vanilla JS SPA with hash routing. */
     bindSortHeaders();
     main.querySelectorAll("td[data-group]").forEach(function (td) {
       td.addEventListener("click", function () {
-        location.hash = "#/group/" + encodeURIComponent(td.getAttribute("data-group"));
+        location.hash = "#/model/" + encodeURIComponent(td.getAttribute("data-model")) +
+          "/group/" + encodeURIComponent(td.getAttribute("data-group"));
       });
     });
   }
 
-  /* ---------- group view ---------- */
-  function renderGroup(groupId, path) {
+  /* ---------- model overview ---------- */
+  function renderModel(modelId) {
+    var model = modelById(modelId);
+    if (!model) { location.hash = "#/"; return; }
+    setCrumbs([
+      { label: "All models", href: "#/" },
+      { label: model.name, href: "#/model/" + encodeURIComponent(modelId) }
+    ]);
+
+    var html = '<h1 class="page-title">' + esc(model.name) + "</h1>";
+    html += '<p class="page-sub">Click a group to drill into its tasks for this model. Generated ' +
+      esc(model.generated_at || DATA.generated_at || "") + ".</p>";
+
+    html += '<div class="card"><table><thead><tr>';
+    html += '<th class="sortable" data-key="name">Group' + sortIndicator("name") + "</th>";
+    html += '<th class="sortable" data-key="value">Score' + sortIndicator("value") + "</th>";
+    html += "</tr></thead><tbody>";
+
+    var rows = DATA.groups.map(function (g) { return { group: g, value: model.groups[g.id] }; });
+    sortRows(rows, function (r) {
+      return state.sortKey === "name" ? r.group.name : (r.value === undefined ? null : r.value);
+    });
+    rows.forEach(function (r) {
+      html += "<tr>";
+      html += '<td class="name"><a class="model-link" href="#/model/' + encodeURIComponent(modelId) +
+        "/group/" + encodeURIComponent(r.group.id) + '">' +
+        '<span class="dot" style="background:' + esc(r.group.color || "#4f46e5") + '"></span>' +
+        esc(r.group.name) + "</a></td>";
+      html += '<td data-group="' + esc(r.group.id) + '" style="cursor:pointer" title="Open ' + esc(r.group.name) + '">' +
+        cellHtml(r.value, r.group.color) + "</td>";
+      html += "</tr>";
+    });
+    html += "</tbody></table></div>";
+    main.innerHTML = html;
+
+    bindSortHeaders();
+    main.querySelectorAll("td[data-group]").forEach(function (td) {
+      td.addEventListener("click", function () {
+        location.hash = "#/model/" + encodeURIComponent(modelId) +
+          "/group/" + encodeURIComponent(td.getAttribute("data-group"));
+      });
+    });
+  }
+
+  /* ---------- group view (single model) ---------- */
+  function renderModelGroup(modelId, groupId, path) {
+    var model = modelById(modelId);
     var group = groupById(groupId);
-    if (!group) { location.hash = "#/"; return; }
-    var crumbItems = [{ label: "All models", href: "#/" }, { label: group.name, href: "#/group/" + encodeURIComponent(groupId) }];
+    if (!model || !group) { location.hash = "#/"; return; }
+    var base = "#/model/" + encodeURIComponent(modelId);
+    var crumbItems = [
+      { label: "All models", href: "#/" },
+      { label: model.name, href: base },
+      { label: group.name, href: base + "/group/" + encodeURIComponent(groupId) }
+    ];
     path.forEach(function (seg, i) {
-      var href = "#/group/" + encodeURIComponent(groupId) + "/" +
+      var href = base + "/group/" + encodeURIComponent(groupId) + "/" +
         path.slice(0, i + 1).map(encodeURIComponent).join("/");
       crumbItems.push({ label: seg, href: href });
     });
     setCrumbs(crumbItems);
 
-    var html = '<h1 class="page-title">' + esc(group.name) + "</h1>";
+    var html = '<h1 class="page-title">' + esc(model.name) + ' &middot; ' + esc(group.name) + "</h1>";
     html += '<p class="page-sub">' + esc(group.blurb) + "</p>";
 
-    // Union of child nodes at this path across all models.
-    var byName = {};
-    var order = [];
-    DATA.models.forEach(function (m) {
-      nodesAt(m, groupId, path).forEach(function (n) {
-        if (!byName[n.name]) { byName[n.name] = {}; order.push(n.name); }
-        byName[n.name][m.id] = n;
-      });
-    });
-
-    if (!DATA.models.length) {
-      main.innerHTML = html + '<div class="empty">No models found.</div>';
+    var nodes = nodesAt(model, groupId, path);
+    if (!nodes.length) {
+      main.innerHTML = html + '<div class="empty">No tasks found at this level.</div>';
       return;
     }
 
     html += '<div class="card"><table><thead><tr>';
     html += '<th class="sortable" data-key="name">Task' + sortIndicator("name") + "</th>";
-    DATA.models.forEach(function (m) {
-      html += '<th class="sortable" data-key="' + esc(m.id) + '" title="' + esc(m.name) + '">' +
-        esc(m.name) + sortIndicator(m.id) + "</th>";
-    });
+    html += '<th class="sortable" data-key="value" title="' + esc(model.name) + '">Score' + sortIndicator("value") + "</th>";
     html += "</tr></thead><tbody>";
 
-    var rows = order.map(function (name) { return { name: name, nodes: byName[name] }; });
-    sortRows(rows, function (r) {
-      if (state.sortKey === "name") return displayName(r);
-      var n = r.nodes[state.sortKey];
-      if (!n) return null;
+    var rows = nodes.slice();
+    sortRows(rows, function (n) {
+      if (state.sortKey === "name") return displayName(n);
       return n.value === undefined ? null : n.value;
     });
 
-    rows.forEach(function (r) {
-      var drillable = DATA.models.some(function (m) { return hasChildren(r.nodes[m.id]); });
-      html += '<tr class="' + (drillable ? "clickable" : "") + '" data-name="' + esc(r.name) + '">';
-      html += '<td class="name">' + esc(displayName(r)) + (drillable ? '<span class="drill">▸</span>' : "") + "</td>";
-      DATA.models.forEach(function (m) {
-        var n = r.nodes[m.id];
-        var tip = "";
-        if (n && n.metrics) {
-          var parts = Object.keys(n.metrics).map(function (k) { return k + ": " + fmt(n.metrics[k]); });
-          if (parts.length) tip = ' title="' + esc(parts.join("\n")) + '"';
-        }
-        html += "<td" + tip + ">" + cellHtml(n ? n.value : null, group.color) + "</td>";
-      });
+    rows.forEach(function (n) {
+      var drillable = hasChildren(n);
+      var tip = "";
+      if (n.metrics) {
+        var parts = Object.keys(n.metrics).map(function (k) { return k + ": " + fmt(n.metrics[k]); });
+        if (parts.length) tip = ' title="' + esc(parts.join("\n")) + '"';
+      }
+      html += '<tr class="' + (drillable ? "clickable" : "") + '" data-name="' + esc(n.name) + '">';
+      html += '<td class="name">' + esc(displayName(n)) + (drillable ? '<span class="drill">▸</span>' : "") + "</td>";
+      html += "<td" + tip + ">" + cellHtml(n.value === undefined ? null : n.value, group.color) + "</td>";
       html += "</tr>";
     });
     html += "</tbody></table></div>";
@@ -459,7 +489,8 @@ APP_JS = r'''/* Model Browser — vanilla JS SPA with hash routing. */
       tr.addEventListener("click", function () {
         var name = tr.getAttribute("data-name");
         var segs = path.concat([name]).map(encodeURIComponent).join("/");
-        location.hash = "#/group/" + encodeURIComponent(groupId) + "/" + segs;
+        location.hash = base + "/group/" + encodeURIComponent(groupId) +
+          (segs ? "/" + segs : "");
       });
     });
   }
@@ -474,8 +505,15 @@ APP_JS = r'''/* Model Browser — vanilla JS SPA with hash routing. */
   function route() {
     var hash = location.hash || "#/";
     var parts = hash.replace(/^#\/?/, "").split("/").map(decodeURIComponent);
-    if (parts[0] === "group" && parts[1]) {
-      renderGroup(parts[1], parts.slice(2).filter(Boolean));
+    if (parts[0] === "model" && parts[1] && modelById(parts[1])) {
+      if (parts[2] === "group" && parts[3]) {
+        renderModelGroup(parts[1], parts[3], parts.slice(4).filter(Boolean));
+      } else {
+        renderModel(parts[1]);
+      }
+    } else if (hash !== "#/" && hash !== "#" && hash !== "") {
+      location.hash = "#/";
+      return;
     } else {
       renderHome();
     }

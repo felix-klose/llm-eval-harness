@@ -15,10 +15,12 @@ The site has two levels:
   prompt- and instruction-level strict accuracy) and Tool Calling
   (BFCL v3 accuracy). All values are percentages.
 
-* **Group views** — clicking a group scaffolds down through the harness
+* **Model views** — clicking a model opens its per-model overview of group
+  scores; clicking a group value scaffolds down through the harness
   hierarchy (e.g. ``mmlu -> mmlu_stem -> mmlu_abstract_algebra``,
-  ``bfcl_v3 -> AST_LIVE -> live_simple``) into the atomic tasks. Tables are
-  sortable by name or any value column; the site supports light/dark mode.
+  ``bfcl_v3 -> AST_LIVE -> live_simple``) into the atomic tasks, showing
+  only that model's results. Tables are sortable by name or value; the
+  site supports light/dark mode.
 """
 
 from __future__ import annotations
