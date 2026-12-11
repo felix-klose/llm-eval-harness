@@ -142,6 +142,8 @@ tbody td { padding: 10px 14px; border-bottom: 1px solid var(--border); }
 tbody tr:last-child td { border-bottom: none; }
 tbody tr:hover { background: var(--hover); }
 td.name { font-weight: 600; white-space: nowrap; }
+a.model-link { color: inherit; text-decoration: none; }
+a.model-link:hover { color: var(--link); text-decoration: underline; }
 td.name .drill {
   display: inline-block;
   margin-left: 8px;
