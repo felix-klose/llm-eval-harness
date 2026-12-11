@@ -2,8 +2,10 @@
 """llm-eval-harness: unified CLI for the benchmark harness.
 
 Subcommands:
-    run    Download models, start the router server, run the eval suite,
-           then stop the server. (The full pipeline in one command.)
+    run    Download models, run the lm-eval loglikelihood tasks on the local
+           GGUF (default; --llm-eval-backend api scores them via the server
+           instead), start the router server, run the remaining evals, then
+           stop the server. (The full pipeline in one command.)
     serve  Download models and start the router server (blocks until
            Ctrl+C). Use this when you want to run evals separately.
     eval   Run the eval suite against an already-running server.
@@ -31,12 +33,21 @@ import signal
 import sys
 
 from .config import DEFAULT_JUDGE_SPEC, HarnessConfig, ModelSpec
-from .models import alias_from_model_id, alias_from_spec, ensure_models, model_id_from_spec
+from .models import (
+    alias_from_model_id,
+    alias_from_spec,
+    ensure_models,
+    find_gguf_for_model_id,
+    model_id_from_spec,
+)
 from .run_evals import (
     ALL_DATASETS,
     DEFAULT_BFCL_SUBSETS,
     DEFAULT_DATASETS,
+    DEFAULT_FEWSHOT,
+    LLM_EVAL_BACKENDS,
     run_suite,
+    split_datasets,
 )
 
 
@@ -100,6 +111,13 @@ def _add_eval_args(p: argparse.ArgumentParser) -> None:
                    help="EvalScope only: BFCL v3 subsets to run")
     p.add_argument("--fewshot", default="{}",
                    help="JSON dict of lm-eval task -> num_fewshot overrides")
+    p.add_argument("--llm-eval-backend", choices=LLM_EVAL_BACKENDS, default="gguf",
+                   help="Backend for the lm-eval loglikelihood tasks: 'gguf' "
+                        "loads the target GGUF directly as a transformers "
+                        "model and scores in batched GPU forward passes "
+                        "(default); 'api' scores through the llama.cpp "
+                        "server (previous behaviour, kept for performance "
+                        "comparisons)")
     p.add_argument("--http-logs", action="store_true",
                    help="Keep per-request httpx INFO logs")
 
@@ -132,6 +150,10 @@ def build_parser() -> argparse.ArgumentParser:
     eval_p.add_argument("--concurrency", type=int, default=4)
     eval_p.add_argument("--output-dir", default=None,
                         help="Default: ./results/<alias derived from --model-id>")
+    eval_p.add_argument("--target-gguf", default=None,
+                        help="Local GGUF file of the model under test, used by "
+                             "--llm-eval-backend gguf (default: auto-detected "
+                             "from ./models via --model-id)")
     _add_eval_args(eval_p)
 
     report_p = sub.add_parser(
@@ -207,14 +229,50 @@ def _build_config(args) -> HarnessConfig:
 # Subcommand handlers
 # ---------------------------------------------------------------------------
 
+def _run_local_lm_phase(args, lm_tasks, target_gguf, output_dir) -> list[str]:
+    """Run the lm-eval loglikelihood tasks on the local GGUF backend, if the
+    selected backend is "gguf". The model is loaded, evaluated and unloaded
+    (VRAM freed) inside this call, before any server is started.
+
+    Returns the lm-eval datasets that still need the server (empty for the
+    gguf backend, all of them for the api backend).
+    """
+    if args.llm_eval_backend != "gguf" or not lm_tasks:
+        return lm_tasks
+    if target_gguf is None:
+        print("ERROR: --llm-eval-backend gguf requires the local GGUF file; "
+              "pass --target-gguf.", file=sys.stderr)
+        raise SystemExit(1)
+    from .gguf_lm import run_lm_eval_tasks_gguf
+
+    fewshot = dict(DEFAULT_FEWSHOT)
+    fewshot.update(json.loads(args.fewshot))
+    print(f"\n== lm-eval loglikelihood tasks on local GGUF: {target_gguf} ==")
+    run_lm_eval_tasks_gguf(
+        tasks=lm_tasks,
+        gguf_path=target_gguf,
+        fewshot_map=fewshot,
+        limit=args.limit,
+        output_dir=output_dir,
+    )
+    return []
+
+
+def _write_report(output_dir, model_id, alias) -> None:
+    from .report import write_report
+    path = write_report(output_dir, model_id=model_id, alias=alias)
+    print(f"Unified report: {path}")
+
+
 def cmd_run(args) -> int:
-    """Full pipeline: download → start server → run evals → stop server."""
+    """Full pipeline: download → local GGUF loglikelihood evals → start
+    server → remaining evals → stop server."""
     cfg = _build_config(args)
     if not cfg.target.spec:
         print("ERROR: --model is required.", file=sys.stderr)
         return 1
 
-    print("== Step 1/3: resolving models ==")
+    print("== Step 1: resolving/downloading models ==")
     target_local, judge_local, target_id, judge_id = ensure_models(cfg)
     target_alias = alias_from_spec(cfg.target.spec)
     print(f"  target model id: {target_id} (alias: {target_alias})")
@@ -222,34 +280,45 @@ def cmd_run(args) -> int:
     print(f"  target file: {target_local}")
     print(f"  judge  file: {judge_local}")
 
-    print("\n== Step 2/3: starting server ==")
-    from .server import start_server, stop_server
-    proc = start_server(cfg, target_local, judge_local, target_id, judge_id)
-    try:
-        print("\n== Step 3/3: running evals ==")
-        output_dir = cfg.results_dir_for(target_alias)
-        run_suite(
-            model_id=target_id,
-            judge_model_id=judge_id,
-            base_url=cfg.base_url,
-            api_key=cfg.api_key or "EMPTY",
-            concurrency=cfg.concurrency,
-            datasets=args.datasets,
-            limit=args.limit,
-            output_dir=output_dir,
-            alias=target_alias,
-            use_cache=args.use_cache,
-            fail_on_error=args.fail_on_error,
-            max_tokens=args.max_tokens,
-            bfcl_max_tokens=args.bfcl_max_tokens,
-            no_fc_model=args.no_fc_model,
-            bfcl_subsets=args.bfcl_subsets,
-            fewshot=json.loads(args.fewshot),
-            http_logs=args.http_logs,
-        )
-    finally:
-        print("\n== Stopping server ==")
-        stop_server(proc)
+    output_dir = cfg.results_dir_for(target_alias)
+    lm_tasks, es_tasks = split_datasets(args.datasets)
+
+    # Step 2 (optional): loglikelihood tasks on the local GGUF model, before
+    # the server is started, so the transformers model's VRAM is released again.
+    server_lm_tasks = _run_local_lm_phase(args, lm_tasks, target_local, output_dir)
+    server_tasks = es_tasks + server_lm_tasks
+
+    if server_tasks:
+        print("\n== Step 3: starting server ==")
+        from .server import start_server, stop_server
+        proc = start_server(cfg, target_local, judge_local, target_id, judge_id)
+        try:
+            print("\n== Step 4: running remaining evals against the server ==")
+            run_suite(
+                model_id=target_id,
+                judge_model_id=judge_id,
+                base_url=cfg.base_url,
+                api_key=cfg.api_key or "EMPTY",
+                concurrency=cfg.concurrency,
+                datasets=server_tasks,
+                limit=args.limit,
+                output_dir=output_dir,
+                alias=target_alias,
+                use_cache=args.use_cache,
+                fail_on_error=args.fail_on_error,
+                max_tokens=args.max_tokens,
+                bfcl_max_tokens=args.bfcl_max_tokens,
+                no_fc_model=args.no_fc_model,
+                bfcl_subsets=args.bfcl_subsets,
+                fewshot=json.loads(args.fewshot),
+                http_logs=args.http_logs,
+            )
+        finally:
+            print("\n== Stopping server ==")
+            stop_server(proc)
+    else:
+        print("\n== No server-based tasks; writing unified report ==")
+        _write_report(output_dir, target_id, target_alias)
     return 0
 
 
@@ -284,32 +353,48 @@ def cmd_serve(args) -> int:
 
 
 def cmd_eval(args) -> int:
-    """Run evals against an already-running server."""
+    """Run evals; lm-eval loglikelihood tasks may run on the local GGUF
+    backend, the remaining tasks against an already-running server."""
+    from .config import PROJECT_ROOT
+
     base_url = args.base_url or f"http://{args.host}:{args.port}/v1"
     alias = alias_from_model_id(args.model_id)
     output_dir = args.output_dir or None
     if output_dir is None:
-        from .config import PROJECT_ROOT
         output_dir = PROJECT_ROOT / "results" / alias
-    run_suite(
-        model_id=args.model_id,
-        judge_model_id=args.judge_model_id,
-        base_url=base_url,
-        api_key=args.api_key,
-        concurrency=args.concurrency,
-        datasets=args.datasets,
-        limit=args.limit,
-        output_dir=output_dir,
-        alias=alias,
-        use_cache=args.use_cache,
-        fail_on_error=args.fail_on_error,
-        max_tokens=args.max_tokens,
-        bfcl_max_tokens=args.bfcl_max_tokens,
-        no_fc_model=args.no_fc_model,
-        bfcl_subsets=args.bfcl_subsets,
-        fewshot=json.loads(args.fewshot),
-        http_logs=args.http_logs,
-    )
+    lm_tasks, es_tasks = split_datasets(args.datasets)
+
+    target_gguf = args.target_gguf
+    if args.llm_eval_backend == "gguf" and lm_tasks and target_gguf is None:
+        target_gguf = find_gguf_for_model_id(args.model_id, PROJECT_ROOT / "models")
+        if target_gguf is not None:
+            print(f"Auto-detected local GGUF for '{args.model_id}': {target_gguf}")
+
+    server_lm_tasks = _run_local_lm_phase(args, lm_tasks, target_gguf, output_dir)
+    server_tasks = es_tasks + server_lm_tasks
+
+    if server_tasks:
+        run_suite(
+            model_id=args.model_id,
+            judge_model_id=args.judge_model_id,
+            base_url=base_url,
+            api_key=args.api_key,
+            concurrency=args.concurrency,
+            datasets=server_tasks,
+            limit=args.limit,
+            output_dir=output_dir,
+            alias=alias,
+            use_cache=args.use_cache,
+            fail_on_error=args.fail_on_error,
+            max_tokens=args.max_tokens,
+            bfcl_max_tokens=args.bfcl_max_tokens,
+            no_fc_model=args.no_fc_model,
+            bfcl_subsets=args.bfcl_subsets,
+            fewshot=json.loads(args.fewshot),
+            http_logs=args.http_logs,
+        )
+    else:
+        _write_report(output_dir, args.model_id, alias)
     return 0
 
 

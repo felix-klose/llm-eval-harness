@@ -19,6 +19,16 @@ Two evaluation engines are used, chosen per task:
 | `mt_bench` | EvalScope | generation, LLM-judged |
 | `bfcl_v3` (all 17 subsets) | EvalScope | generation, function calling |
 
+The lm-eval loglikelihood tasks have two backends (`--llm-eval-backend`):
+
+- `gguf` (default): the target GGUF is loaded directly as a transformers
+  `PreTrainedModel` and scored by lm-eval's HFLM in batched GPU forward
+  passes (`batch_size="auto"`). This runs **before** the llama.cpp server
+  is started; the model is then fully unloaded (all references dropped,
+  GC + CUDA cache emptied) so its VRAM is free for the server.
+- `api`: scoring goes through the llama.cpp server (one HTTP request per
+  continuation token). Kept for performance comparisons.
+
 Notes:
 
 - `mmlu` replaces the former EvalScope `mmlu_redux` task (lm-eval has no
@@ -76,8 +86,12 @@ This installs the Python dependencies (declared in `pyproject.toml`:
 ```
 
 The CLI downloads both the target and judge models into `./models/` (once),
-starts `llama-server` in router mode, runs the suite, and stops the server.
-Results land in `./results/<alias>/` (see below).
+then runs the pipeline in phases: (1) the lm-eval loglikelihood tasks on the
+local GGUF backend (model loaded and unloaded again, no server needed),
+(2) `llama-server` in router mode, (3) the remaining EvalScope tasks (and
+the lm-eval tasks when `--llm-eval-backend api` is given), (4) server
+shutdown. If no server-based tasks are selected, the server is not started
+at all. Results land in `./results/<alias>/` (see below).
 
 ### Serve and eval separately
 

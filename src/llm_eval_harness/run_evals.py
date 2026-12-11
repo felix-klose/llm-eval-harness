@@ -3,12 +3,16 @@
 
 Two engines are used, chosen per task:
 
-  * lm-eval-harness (loglikelihood / multiple-choice scoring, via
-    simple_evaluate() with the custom `llama-server` model):
+  * lm-eval-harness (loglikelihood / multiple-choice scoring):
         mmlu (replaces mmlu_redux, which lm-eval does not support for
         loglikelihood), arc_challenge, hellaswag, winogrande,
         truthfulqa_mc2 (replaces truthful_qa), gsm8k (5-shot)
-    Full results are also written to a JSON file under the output dir.
+    Two backends (--llm-eval-backend): "gguf" loads the target GGUF directly
+    as a transformers model and scores in batched GPU forward passes (see
+    gguf_lm.py; used before the server is started); "api" scores through the
+    llama.cpp server via simple_evaluate() with the custom `llama-server`
+    model (this module's run_lm_eval_task). Both write the full results to
+    a JSON file under the output dir.
 
   * EvalScope (generation-based protocols):
         ifeval, mt_bench (judged by the judge model on the same server),
@@ -51,6 +55,20 @@ ALL_DATASETS = LM_EVAL_TASKS + EVALSCOPE_TASKS
 
 # Default suite: all tasks from both engines.
 DEFAULT_DATASETS = list(ALL_DATASETS)
+
+# Backends for the lm-eval loglikelihood tasks:
+#   "gguf" — load the target GGUF directly as a transformers model (see
+#            gguf_lm.py); fast batched scoring, no server needed.
+#   "api"  — score through the llama.cpp server (llama_server_lm.py); the
+#            previous behaviour, kept for performance comparisons.
+LLM_EVAL_BACKENDS = ["gguf", "api"]
+
+
+def split_datasets(datasets):
+    """Split a dataset list into (lm-eval tasks, EvalScope tasks)."""
+    lm_tasks = [d for d in datasets if d in LM_EVAL_TASKS]
+    es_tasks = [d for d in datasets if d in EVALSCOPE_TASKS]
+    return lm_tasks, es_tasks
 
 # Few-shot counts for the lm-eval tasks. Everything is zero-shot except
 # gsm8k (5-shot).

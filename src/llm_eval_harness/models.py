@@ -88,6 +88,41 @@ def alias_from_model_id(model_id: str) -> str:
     return model_id
 
 
+def _normalize_for_match(s: str) -> str:
+    return re.sub(r"[^a-z0-9]+", "_", s.lower()).strip("_")
+
+
+def find_gguf_for_model_id(model_id: str, models_dir: Path) -> Path | None:
+    """Locate the local GGUF file backing a router model id.
+
+    Used by `llm-eval-harness eval` to run lm-eval loglikelihood tasks on the
+    local GGUF backend when only the router model id is known. Exact stem
+    match first (local-file specs), then a normalised substring match of the
+    file stem inside the model id (HF specs, where the id is
+    ``org__repo__tag`` and the file is ``<repo-ish>-<tag>.gguf``).
+    """
+    models_dir = Path(models_dir)
+    if not models_dir.is_dir():
+        return None
+    direct = models_dir / f"{model_id}.gguf"
+    if direct.is_file():
+        return direct
+    target = _normalize_for_match(model_id)
+    matches = [
+        f for f in sorted(models_dir.glob("*.gguf"))
+        if _normalize_for_match(f.stem) in target
+    ]
+    if len(matches) == 1:
+        return matches[0]
+    if matches:
+        print(f"WARNING: model id '{model_id}' matches several GGUF files in "
+              f"{models_dir}: {', '.join(f.name for f in matches)}; "
+              f"using '{matches[0].name}'. Pass --target-gguf to be explicit.",
+              file=sys.stderr)
+        return matches[0]
+    return None
+
+
 def _hf_list_gguf_files(repo: str) -> list[str]:
     """Query the Hugging Face API for .gguf files in a repo."""
     url = f"https://huggingface.co/api/models/{repo}"
