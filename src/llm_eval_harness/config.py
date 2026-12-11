@@ -58,7 +58,11 @@ class HarnessConfig:
     api_key: str = ""
     llama_server_bin: str | None = None  # None → auto-detect (env var, then PATH)
     models_max: int = 1
-    memory_margin: int = 512
+    # MiB kept free per device. 1024 (not 512): at router startup the
+    # memory-measurement child processes and model swaps transiently
+    # consume VRAM, and with a tight margin the actual model load OOMs
+    # (CUDA error, then retry) instead of being refused up front.
+    memory_margin: int = 1024
     ngl: int = 999
 
     # --- models -----------------------------------------------------------
@@ -159,7 +163,7 @@ class HarnessConfig:
             ),
             models_max=overrides.pop("models_max", env_int("MODELS_MAX", 1)),
             memory_margin=overrides.pop(
-                "memory_margin", env_int("MEMORY_MARGIN", 512)
+                "memory_margin", env_int("MEMORY_MARGIN", 1024)
             ),
             ngl=overrides.pop("ngl", env_int("NGL", 999)),
             target=target,

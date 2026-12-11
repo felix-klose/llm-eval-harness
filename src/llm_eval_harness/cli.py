@@ -83,7 +83,7 @@ def _add_server_args(p: argparse.ArgumentParser) -> None:
     p.add_argument("--models-max", type=int, default=None,
                    help="Max models resident in VRAM (default 1)")
     p.add_argument("--memory-margin", type=int, default=None,
-                   help="MiB kept free per device (default 512)")
+                   help="MiB kept free per device (default 1024)")
     p.add_argument("--ngl", type=int, default=None,
                    help="GPU layers to offload (default 999)")
     p.add_argument("--target-batch-size", type=int, default=None,
@@ -284,6 +284,37 @@ def _write_report(output_dir, model_id, alias) -> None:
     print(f"Unified report: {path}")
 
 
+def _auto_size_slots(args, cfg, target_local, judge_local, target_id,
+                     judge_id) -> None:
+    """Probe the max OOM-free slot count for each model and set it on the
+    config, unless the user passed an explicit override for that role
+    (--target-slots/--target-batch-size or --judge-slots/--judge-batch-size).
+    """
+    from .slots import find_max_slots
+
+    skip = {
+        "target": bool(getattr(args, "target_slots", None)
+                       or getattr(args, "target_batch_size", None)),
+        "judge": bool(getattr(args, "judge_slots", None)
+                      or getattr(args, "judge_batch_size", None)),
+    }
+    for role in ("target", "judge"):
+        if skip[role]:
+            print(f"[{role}] slots kept at user/config value "
+                  f"{getattr(cfg, role).slots} (override flag passed)")
+            continue
+        print(f"\n== Auto-sizing {role} slots (find-slots probe) ==")
+        n = find_max_slots(cfg, role, target_local, judge_local,
+                           target_id, judge_id)
+        if n == 0:
+            print(f"ERROR: even 1 {role} slot OOMs — check the server log; "
+                  f"lower --{role}-ctx-per-slot or pass --{role}-slots.",
+                  file=sys.stderr)
+            raise SystemExit(1)
+        getattr(cfg, role).slots = n
+        print(f"[{role}] auto-sized to {n} slots")
+
+
 def cmd_run(args) -> int:
     """Full pipeline: download → local GGUF loglikelihood evals → start
     server → remaining evals → stop server."""
@@ -309,6 +340,10 @@ def cmd_run(args) -> int:
     server_tasks = es_tasks
 
     if server_tasks:
+        # Step 2.5: auto-size slots now that the local lm-eval phase has
+        # released its VRAM, before the server claims any.
+        _auto_size_slots(args, cfg, target_local, judge_local,
+                         target_id, judge_id)
         print("\n== Step 3: starting server ==")
         from .server import start_server, stop_server
         proc = start_server(cfg, target_local, judge_local, target_id, judge_id)

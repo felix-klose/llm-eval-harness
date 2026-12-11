@@ -267,6 +267,16 @@ def _log_has_fatal(log_path: Path, offset: int) -> bool:
     return any(p in chunk for p in _FATAL_LOG_PATTERNS)
 
 
+def _free_vram_headroom_ok(cfg: HarnessConfig) -> bool:
+    """True if free VRAM still covers the configured memory margin while the
+    probed model is fully loaded — i.e. the slot count is not razor-thin.
+    Unknown VRAM (no nvidia-smi/torch) is treated as OK."""
+    vram = get_vram_bytes()
+    if vram is None:
+        return True
+    return vram[1] >= cfg.memory_margin * 1024**2
+
+
 def probe_slots(
     cfg: HarnessConfig,
     role: str,
@@ -316,7 +326,12 @@ def probe_slots(
             if all(f.done() for f in futures):
                 ok = all(f.result() for f in futures)
                 pool.shutdown(wait=False)
-                return ok and _server_healthy(probe_cfg, proc)
+                # Requests can pass at a slot count whose KV cache leaves
+                # almost no headroom; at run time the router's own
+                # measurement/swap activity then OOMs the load. Require the
+                # memory margin to still be free with the model loaded.
+                return (ok and _server_healthy(probe_cfg, proc)
+                        and _free_vram_headroom_ok(probe_cfg))
             time.sleep(2)
         pool.shutdown(wait=False)
         return False

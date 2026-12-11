@@ -84,11 +84,15 @@ This installs the Python dependencies (declared in `pyproject.toml`:
 
 The CLI downloads both the target and judge models into `./models/` (once),
 then runs the pipeline in phases: (1) the lm-eval loglikelihood tasks on the
-local GGUF (model loaded and unloaded again, no server needed), (2)
-`llama-server` in router mode, (3) the EvalScope generation tasks (gsm8k,
-ifeval, mt_bench, bfcl_v3), (4) server shutdown. If no server-based tasks
-are selected, the server is not started at all. Results land in
-`./results/<alias>/` (see below).
+local GGUF (model loaded and unloaded again, no server needed), (2) an
+automatic `find-slots` probe that measures the max OOM-free slot count for
+the target and judge and uses it as their `parallel` setting (skipped for
+a model when `--target-slots`/`--target-batch-size` or
+`--judge-slots`/`--judge-batch-size` is passed; see `find-slots` below), (3)
+`llama-server` in router mode, (4) the EvalScope generation tasks (gsm8k,
+ifeval, mt_bench, bfcl_v3) with concurrency = target slots, (5) server
+shutdown. If no server-based tasks are selected, the server is not started
+at all. Results land in `./results/<alias>/` (see below).
 
 ### Serve and eval separately
 
