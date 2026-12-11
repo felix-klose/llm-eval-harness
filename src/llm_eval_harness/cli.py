@@ -331,6 +331,12 @@ def cmd_run(args) -> int:
     print(f"  target file: {target_local}")
     print(f"  judge  file: {judge_local}")
 
+    # Clamp ctx/slot to each model's supported context before anything
+    # (evals, find-slots, server) runs, so the combined ctx-size in the
+    # preset is never larger than what the model supports.
+    from .slots import clamp_ctx_per_slot
+    clamp_ctx_per_slot(cfg, target_local, judge_local)
+
     output_dir = cfg.results_dir_for(target_alias)
     lm_tasks, es_tasks = split_datasets(args.datasets)
 
@@ -388,6 +394,9 @@ def cmd_serve(args) -> int:
     print(f"  target model id: {target_id}")
     print(f"  judge  model id: {judge_id}")
 
+    from .slots import clamp_ctx_per_slot
+    clamp_ctx_per_slot(cfg, target_local, judge_local)
+
     from .server import start_server, stop_server
     proc = start_server(cfg, target_local, judge_local, target_id, judge_id)
 
@@ -418,7 +427,9 @@ def cmd_find_slots(args) -> int:
     print(f"  target model id: {target_id}")
     print(f"  target file: {target_local}")
 
-    from .slots import find_max_slots
+    from .slots import clamp_ctx_per_slot, find_max_slots
+    clamp_ctx_per_slot(cfg, target_local, judge_local)
+
     results = {}
     for role in ("target", "judge"):
         print(f"\n== Probing max slots for the {role} model ==")

@@ -96,6 +96,51 @@ def read_gguf_metadata(path: Path, max_keys: int = 100000) -> dict:
         return meta
 
 
+def gguf_supported_context(path: Path) -> int | None:
+    """The model's supported (training) context length from GGUF metadata
+    (the `<arch>.context_length` key), or None if absent."""
+    meta = read_gguf_metadata(path)
+    arch = meta.get("general.architecture", "")
+    if arch:
+        value = meta.get(f"{arch}.context_length")
+        if isinstance(value, int):
+            return value
+    # Fallback: any key ending in .context_length
+    for k, v in meta.items():
+        if k.endswith(".context_length") and isinstance(v, int):
+            return v
+    return None
+
+
+def clamp_ctx_per_slot(
+    cfg: HarnessConfig,
+    target_local: Path,
+    judge_local: Path,
+) -> None:
+    """Clamp each model's ctx_per_slot to min(supported, configured).
+
+    llama.cpp silently reduces a per-slot ctx-size that exceeds the model's
+    supported context, but the combined ctx-size (slots x ctx-per-slot) sent
+    in the router preset stays too large. Clamp up front, before the server
+    or any probe is started, so total_ctx reflects what the model supports.
+    """
+    for role, local in (("target", target_local), ("judge", judge_local)):
+        spec = getattr(cfg, role)
+        try:
+            supported = gguf_supported_context(local)
+        except (OSError, ValueError, KeyError) as e:
+            print(f"[{role}] WARNING: could not read supported context size "
+                  f"from {local} ({e}); keeping configured ctx/slot "
+                  f"{spec.ctx_per_slot}")
+            continue
+        if supported is not None and spec.ctx_per_slot > supported:
+            print(f"[{role}] ctx/slot {spec.ctx_per_slot} exceeds the model's "
+                  f"supported context {supported}; clamping to {supported} "
+                  f"(total ctx {spec.slots * spec.ctx_per_slot} -> "
+                  f"{spec.slots * supported})")
+            spec.ctx_per_slot = supported
+
+
 def kv_bytes_per_token(meta: dict) -> int:
     """Bytes of KV cache per token for the whole model (f16 K and V).
 
