@@ -51,12 +51,18 @@ def load_gguf_hflm(gguf_path, device: str | None = None,
     if device is None:
         device = "cuda" if torch.cuda.is_available() else "cpu"
 
-    logger.info("Loading GGUF as transformers model: %s (device=%s)",
-                gguf_path, device)
+    # Pin the load dtype: without it, from_pretrained defaults to float32 and
+    # the GGUF fallback path (no `kernels` package installed) dequantizes the
+    # whole model to fp32 — ~16 GiB of weights for a 4B model, which OOMs a
+    # 16 GB card. bf16 halves that to ~8 GiB.
+    load_dtype = torch.bfloat16 if "cuda" in str(device) else torch.get_default_dtype()
+
+    logger.info("Loading GGUF as transformers model: %s (device=%s, dtype=%s)",
+                gguf_path, device, load_dtype)
     # A bare .gguf path is not a valid HF repo, so pass it via gguf_file.
     tokenizer = AutoTokenizer.from_pretrained(".", gguf_file=gguf_path)
     model = AutoModelForCausalLM.from_pretrained(
-        ".", gguf_file=gguf_path, device_map=device,
+        ".", gguf_file=gguf_path, device_map=device, dtype=load_dtype,
     )
     lm = HFLM(
         pretrained=model,
