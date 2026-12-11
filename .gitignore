@@ -1,9 +1,7 @@
 outputs/
-results/
 models/
 logs/
 router-preset.ini
 **/__pycache__/
 .venv
 *.egg-info/
-report/

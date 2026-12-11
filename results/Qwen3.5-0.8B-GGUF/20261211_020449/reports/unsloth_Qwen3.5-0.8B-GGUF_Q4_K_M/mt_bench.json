@@ -1,0 +1,567 @@
+{
+    "schema_version": 2,
+    "name": "unsloth_Qwen3.5-0.8B-GGUF_Q4_K_M@mt_bench",
+    "dataset_name": "mt_bench",
+    "dataset_pretty_name": "MT-Bench",
+    "dataset_description": "\n## Overview\n\nMT-Bench evaluates chat assistants on challenging, open-ended multi-turn conversations. It was introduced with the\nLLM-as-a-judge study and uses a strong judge model to measure response quality beyond closed-form benchmarks.\n\n## Task Description\n\n- **Task Type**: Two-turn open-ended conversational generation with LLM-as-a-judge scoring\n- **Input**: An initial user request followed by a user follow-up that depends on the first assistant response\n- **Output**: Assistant responses to both turns, with the full conversation preserved for second-turn grading\n- **Domain**: Writing, roleplay, extraction, reasoning, mathematics, coding, STEM, and humanities\n\n## Key Features\n\n- Contains 80 human-authored conversations, with 10 two-turn questions in each of eight categories.\n- The adapter preserves the generated first answer in the second-turn context, matching the official conversation flow.\n- The official protocol uses category temperatures and a maximum of 1,024 generated tokens when no task-level maximum\n  is configured.\n- The ModelScope mirror supplies the reference answers used for the official reference-guided reasoning, math, and\n  coding grading prompts. Its one missing coding reference is supplied from the official FastChat evaluator.\n\n## Evaluation Notes\n\n- The official MT-Bench protocol uses `gpt-4` as the single-answer judge and reports the mean of all valid first- and\n  second-turn ratings on a 1-10 scale.\n- Configure `judge.models` to supply `gpt-4` for official-comparable runs. Compatible custom judge models are allowed,\n  but their scores must not be presented as directly comparable to the official GPT-4 results.\n- Reasoning, math, and coding prompts include the dataset reference answers; other categories use the general quality\n  rubric covering helpfulness, relevance, accuracy, depth, creativity, and detail.\n- Judge replies must satisfy EvalScope's JSON output contract. Parse and transport failures exclude the sample rather\n  than assigning a zero score.\n- Resources: [Paper](https://arxiv.org/abs/2306.05685) |\n  [Official implementation](https://github.com/lm-sys/FastChat/tree/main/fastchat/llm_judge) |\n  [Dataset](https://modelscope.cn/datasets/HuggingFaceH4/mt_bench_prompts)\n",
+    "model_name": "unsloth_Qwen3.5-0.8B-GGUF_Q4_K_M",
+    "metrics": [
+        {
+            "identity": {
+                "name": "judge_score",
+                "aggregation": "mean",
+                "dimensions": {}
+            },
+            "legacy_name": null,
+            "num": 78,
+            "num_correct": null,
+            "score": 7.2244,
+            "macro_score": 7.2244,
+            "categories": [
+                {
+                    "name": [
+                        "default"
+                    ],
+                    "num": 78,
+                    "num_correct": null,
+                    "score": 7.2244,
+                    "macro_score": 7.2021,
+                    "subsets": [
+                        {
+                            "name": "writing",
+                            "score": 7.6,
+                            "num": 10,
+                            "num_correct": null,
+                            "metadata": null,
+                            "is_aggregate": false
+                        },
+                        {
+                            "name": "roleplay",
+                            "score": 7.3,
+                            "num": 10,
+                            "num_correct": null,
+                            "metadata": null,
+                            "is_aggregate": false
+                        },
+                        {
+                            "name": "reasoning",
+                            "score": 6.45,
+                            "num": 10,
+                            "num_correct": null,
+                            "metadata": null,
+                            "is_aggregate": false
+                        },
+                        {
+                            "name": "math",
+                            "score": 7.45,
+                            "num": 10,
+                            "num_correct": null,
+                            "metadata": null,
+                            "is_aggregate": false
+                        },
+                        {
+                            "name": "coding",
+                            "score": 6.5556,
+                            "num": 9,
+                            "num_correct": null,
+                            "metadata": null,
+                            "is_aggregate": false
+                        },
+                        {
+                            "name": "extraction",
+                            "score": 6.1111,
+                            "num": 9,
+                            "num_correct": null,
+                            "metadata": null,
+                            "is_aggregate": false
+                        },
+                        {
+                            "name": "stem",
+                            "score": 8.45,
+                            "num": 10,
+                            "num_correct": null,
+                            "metadata": null,
+                            "is_aggregate": false
+                        },
+                        {
+                            "name": "humanities",
+                            "score": 7.7,
+                            "num": 10,
+                            "num_correct": null,
+                            "metadata": null,
+                            "is_aggregate": false
+                        }
+                    ]
+                }
+            ],
+            "semantics": {
+                "semantic_id": "quality.judge_score.unbounded",
+                "metric_name": "Judge Score",
+                "display_name": null,
+                "kind": "quality",
+                "direction": "higher_is_better",
+                "raw_unit": null,
+                "value_range": null,
+                "display_kind": "number",
+                "display_multiplier": null,
+                "display_unit": null,
+                "display_precision": 2
+            }
+        },
+        {
+            "identity": {
+                "name": "first_turn_judge_score",
+                "aggregation": "mean",
+                "dimensions": {}
+            },
+            "legacy_name": null,
+            "num": 78,
+            "num_correct": null,
+            "score": 7.3461,
+            "macro_score": 7.3461,
+            "categories": [
+                {
+                    "name": [
+                        "default"
+                    ],
+                    "num": 78,
+                    "num_correct": null,
+                    "score": 7.3461,
+                    "macro_score": 7.3194,
+                    "subsets": [
+                        {
+                            "name": "writing",
+                            "score": 8.1,
+                            "num": 10,
+                            "num_correct": null,
+                            "metadata": null,
+                            "is_aggregate": false
+                        },
+                        {
+                            "name": "roleplay",
+                            "score": 7.6,
+                            "num": 10,
+                            "num_correct": null,
+                            "metadata": null,
+                            "is_aggregate": false
+                        },
+                        {
+                            "name": "reasoning",
+                            "score": 6.1,
+                            "num": 10,
+                            "num_correct": null,
+                            "metadata": null,
+                            "is_aggregate": false
+                        },
+                        {
+                            "name": "math",
+                            "score": 7.7,
+                            "num": 10,
+                            "num_correct": null,
+                            "metadata": null,
+                            "is_aggregate": false
+                        },
+                        {
+                            "name": "coding",
+                            "score": 6.3333,
+                            "num": 9,
+                            "num_correct": null,
+                            "metadata": null,
+                            "is_aggregate": false
+                        },
+                        {
+                            "name": "extraction",
+                            "score": 6.2222,
+                            "num": 9,
+                            "num_correct": null,
+                            "metadata": null,
+                            "is_aggregate": false
+                        },
+                        {
+                            "name": "stem",
+                            "score": 8.9,
+                            "num": 10,
+                            "num_correct": null,
+                            "metadata": null,
+                            "is_aggregate": false
+                        },
+                        {
+                            "name": "humanities",
+                            "score": 7.6,
+                            "num": 10,
+                            "num_correct": null,
+                            "metadata": null,
+                            "is_aggregate": false
+                        }
+                    ]
+                }
+            ],
+            "semantics": {
+                "semantic_id": "diagnostic.unspecified",
+                "metric_name": "first_turn_judge_score",
+                "display_name": null,
+                "kind": "diagnostic",
+                "direction": "none",
+                "raw_unit": null,
+                "value_range": null,
+                "display_kind": "number",
+                "display_multiplier": null,
+                "display_unit": null,
+                "display_precision": 4
+            }
+        },
+        {
+            "identity": {
+                "name": "second_turn_judge_score",
+                "aggregation": "mean",
+                "dimensions": {}
+            },
+            "legacy_name": null,
+            "num": 78,
+            "num_correct": null,
+            "score": 7.1026,
+            "macro_score": 7.1026,
+            "categories": [
+                {
+                    "name": [
+                        "default"
+                    ],
+                    "num": 78,
+                    "num_correct": null,
+                    "score": 7.1026,
+                    "macro_score": 7.0847,
+                    "subsets": [
+                        {
+                            "name": "writing",
+                            "score": 7.1,
+                            "num": 10,
+                            "num_correct": null,
+                            "metadata": null,
+                            "is_aggregate": false
+                        },
+                        {
+                            "name": "roleplay",
+                            "score": 7.0,
+                            "num": 10,
+                            "num_correct": null,
+                            "metadata": null,
+                            "is_aggregate": false
+                        },
+                        {
+                            "name": "reasoning",
+                            "score": 6.8,
+                            "num": 10,
+                            "num_correct": null,
+                            "metadata": null,
+                            "is_aggregate": false
+                        },
+                        {
+                            "name": "math",
+                            "score": 7.2,
+                            "num": 10,
+                            "num_correct": null,
+                            "metadata": null,
+                            "is_aggregate": false
+                        },
+                        {
+                            "name": "coding",
+                            "score": 6.7778,
+                            "num": 9,
+                            "num_correct": null,
+                            "metadata": null,
+                            "is_aggregate": false
+                        },
+                        {
+                            "name": "extraction",
+                            "score": 6.0,
+                            "num": 9,
+                            "num_correct": null,
+                            "metadata": null,
+                            "is_aggregate": false
+                        },
+                        {
+                            "name": "stem",
+                            "score": 8.0,
+                            "num": 10,
+                            "num_correct": null,
+                            "metadata": null,
+                            "is_aggregate": false
+                        },
+                        {
+                            "name": "humanities",
+                            "score": 7.8,
+                            "num": 10,
+                            "num_correct": null,
+                            "metadata": null,
+                            "is_aggregate": false
+                        }
+                    ]
+                }
+            ],
+            "semantics": {
+                "semantic_id": "diagnostic.unspecified",
+                "metric_name": "second_turn_judge_score",
+                "display_name": null,
+                "kind": "diagnostic",
+                "direction": "none",
+                "raw_unit": null,
+                "value_range": null,
+                "display_kind": "number",
+                "display_multiplier": null,
+                "display_unit": null,
+                "display_precision": 4
+            }
+        }
+    ],
+    "analysis": "N/A",
+    "perf_metrics": {
+        "summary": {
+            "n_samples": 160,
+            "latency": {
+                "mean": 4.928288,
+                "std": 2.950612,
+                "min": 0.159819,
+                "25%": 2.764724,
+                "50%": 4.36653,
+                "75%": 6.823631,
+                "90%": 9.571648,
+                "99%": 11.163117,
+                "max": 15.10893
+            },
+            "throughput": {
+                "avg_output_tps": 113.96,
+                "avg_req_ps": 0.2029
+            },
+            "usage": {
+                "input_tokens": {
+                    "mean": 367.5875,
+                    "std": 363.493348,
+                    "min": 24.0,
+                    "25%": 50.0,
+                    "50%": 234.5,
+                    "75%": 605.0,
+                    "90%": 935.9,
+                    "99%": 1122.2,
+                    "max": 1324.0
+                },
+                "output_tokens": {
+                    "mean": 561.60625,
+                    "std": 344.998042,
+                    "min": 7.0,
+                    "25%": 245.5,
+                    "50%": 537.0,
+                    "75%": 911.75,
+                    "90%": 1024.0,
+                    "99%": 1024.0,
+                    "max": 1024.0
+                },
+                "total_tokens": {
+                    "mean": 929.19375,
+                    "std": 566.195618,
+                    "min": 126.0,
+                    "25%": 461.5,
+                    "50%": 828.0,
+                    "75%": 1207.25,
+                    "90%": 1833.5,
+                    "99%": 2146.2,
+                    "max": 2348.0
+                },
+                "total_input_tokens": 58814,
+                "total_output_tokens": 89857,
+                "total_tokens_count": 148671
+            }
+        },
+        "coverage": {
+            "requests_with_metrics": 160,
+            "total_requests": 160
+        },
+        "metric_semantics": {
+            "n_samples": {
+                "semantic_id": "diagnostic.count.items",
+                "metric_name": "Samples",
+                "display_name": null,
+                "kind": "diagnostic",
+                "direction": "none",
+                "raw_unit": null,
+                "value_range": null,
+                "display_kind": "number",
+                "display_multiplier": null,
+                "display_unit": null,
+                "display_precision": 0
+            },
+            "latency": {
+                "semantic_id": "perf.latency.seconds",
+                "metric_name": "Latency",
+                "display_name": null,
+                "kind": "quality",
+                "direction": "lower_is_better",
+                "raw_unit": "s",
+                "value_range": null,
+                "display_kind": "number",
+                "display_multiplier": null,
+                "display_unit": "s",
+                "display_precision": 3
+            },
+            "throughput.avg_output_tps": {
+                "semantic_id": "perf.throughput.tokens_per_second",
+                "metric_name": "Output Throughput",
+                "display_name": null,
+                "kind": "quality",
+                "direction": "higher_is_better",
+                "raw_unit": "tok/s",
+                "value_range": null,
+                "display_kind": "number",
+                "display_multiplier": null,
+                "display_unit": "tok/s",
+                "display_precision": 2
+            },
+            "throughput.avg_req_ps": {
+                "semantic_id": "perf.throughput.requests_per_second",
+                "metric_name": "Request Throughput",
+                "display_name": null,
+                "kind": "quality",
+                "direction": "higher_is_better",
+                "raw_unit": "req/s",
+                "value_range": null,
+                "display_kind": "number",
+                "display_multiplier": null,
+                "display_unit": "req/s",
+                "display_precision": 2
+            },
+            "usage.input_tokens": {
+                "semantic_id": "diagnostic.count.items",
+                "metric_name": "Input Tokens",
+                "display_name": null,
+                "kind": "diagnostic",
+                "direction": "none",
+                "raw_unit": null,
+                "value_range": null,
+                "display_kind": "number",
+                "display_multiplier": null,
+                "display_unit": null,
+                "display_precision": 0
+            },
+            "usage.output_tokens": {
+                "semantic_id": "diagnostic.count.items",
+                "metric_name": "Output Tokens",
+                "display_name": null,
+                "kind": "diagnostic",
+                "direction": "none",
+                "raw_unit": null,
+                "value_range": null,
+                "display_kind": "number",
+                "display_multiplier": null,
+                "display_unit": null,
+                "display_precision": 0
+            },
+            "usage.total_tokens": {
+                "semantic_id": "diagnostic.count.items",
+                "metric_name": "Total Tokens",
+                "display_name": null,
+                "kind": "diagnostic",
+                "direction": "none",
+                "raw_unit": null,
+                "value_range": null,
+                "display_kind": "number",
+                "display_multiplier": null,
+                "display_unit": null,
+                "display_precision": 0
+            }
+        }
+    },
+    "primary_metric_identity": {
+        "name": "judge_score",
+        "aggregation": "mean",
+        "dimensions": {}
+    },
+    "primary_metric_unavailable_reason": null,
+    "judge_summary": {
+        "status": "degraded",
+        "scored": 78,
+        "total": 80,
+        "coverage": 0.975,
+        "judge_models": [
+            "AtlaAI__Selene-1-Mini-Llama-3.1-8B-Q4_K_M-GGUF__selene-1-mini-llama-3.1-8b-q4_k_m.gguf"
+        ],
+        "valid_observations": 78,
+        "total_observations": 80,
+        "failures": {
+            "parse_error": 2
+        },
+        "disagreement": {
+            "numeric": {
+                "judge_score": {
+                    "mean_std": 0.0,
+                    "max_range": 0.0,
+                    "samples": 78
+                },
+                "first_turn_judge_score": {
+                    "mean_std": 0.0,
+                    "max_range": 0.0,
+                    "samples": 78
+                },
+                "second_turn_judge_score": {
+                    "mean_std": 0.0,
+                    "max_range": 0.0,
+                    "samples": 78
+                }
+            },
+            "categorical": {},
+            "position_consistency": {
+                "mean": null,
+                "samples": 0,
+                "swap_flip_count": 0
+            }
+        },
+        "error": null
+    },
+    "execution_summary": {
+        "requested": 80,
+        "succeeded": 78,
+        "errored": 2,
+        "incomplete": true,
+        "subsets": {
+            "writing": {
+                "requested": 10,
+                "succeeded": 10,
+                "errored": 0
+            },
+            "roleplay": {
+                "requested": 10,
+                "succeeded": 10,
+                "errored": 0
+            },
+            "reasoning": {
+                "requested": 10,
+                "succeeded": 10,
+                "errored": 0
+            },
+            "math": {
+                "requested": 10,
+                "succeeded": 10,
+                "errored": 0
+            },
+            "coding": {
+                "requested": 10,
+                "succeeded": 9,
+                "errored": 1
+            },
+            "extraction": {
+                "requested": 10,
+                "succeeded": 9,
+                "errored": 1
+            },
+            "stem": {
+                "requested": 10,
+                "succeeded": 10,
+                "errored": 0
+            },
+            "humanities": {
+                "requested": 10,
+                "succeeded": 10,
+                "errored": 0
+            }
+        }
+    },
+    "num": 78
+}

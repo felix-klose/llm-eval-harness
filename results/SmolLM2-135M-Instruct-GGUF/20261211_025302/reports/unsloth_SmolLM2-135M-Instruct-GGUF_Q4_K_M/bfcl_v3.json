@@ -1,0 +1,520 @@
+{
+    "schema_version": 2,
+    "name": "unsloth_SmolLM2-135M-Instruct-GGUF_Q4_K_M@bfcl_v3",
+    "dataset_name": "bfcl_v3",
+    "dataset_pretty_name": "BFCL-v3",
+    "dataset_description": "\n## Overview\n\nBFCL (Berkeley Function Calling Leaderboard) v3 is the first comprehensive and executable function call evaluation benchmark for assessing LLMs' ability to invoke functions. It evaluates various forms of function calls, diverse scenarios, and executability.\n\n## Task Description\n\n- **Task Type**: Function Calling / Tool Use Evaluation\n- **Input**: User query with available function definitions\n- **Output**: Correct function call with parameters\n- **Categories**: AST_NON_LIVE, AST_LIVE, RELEVANCE, MULTI_TURN\n\n## Key Features\n\n- Comprehensive function call evaluation\n- Tests simple, multiple, and parallel function calls\n- Multi-language support (Python, Java, JavaScript)\n- Relevance detection (irrelevance handling)\n- Multi-turn conversation function calling\n- Live API endpoints for execution testing\n\n## Evaluation Notes\n\n- Requires `pip install 'evalscope[bfcl]'` before evaluation\n- Set `is_fc_model=True` for models with native function calling support\n- `underscore_to_dot` parameter controls function name formatting\n- See the [usage documentation](https://evalscope.readthedocs.io/en/latest/third_party/bfcl_v3.html) for detailed setup\n- Results broken down by category (AST, Relevance, Multi-turn)\n",
+    "model_name": "unsloth_SmolLM2-135M-Instruct-GGUF_Q4_K_M",
+    "metrics": [
+        {
+            "identity": {
+                "name": "accuracy",
+                "aggregation": "mean",
+                "dimensions": {}
+            },
+            "legacy_name": null,
+            "num": 4192,
+            "num_correct": 1122,
+            "score": 0.2676,
+            "macro_score": 0.246,
+            "categories": [
+                {
+                    "name": [
+                        "AST_LIVE"
+                    ],
+                    "num": 1351,
+                    "num_correct": 0,
+                    "score": 0.0,
+                    "macro_score": 0.0,
+                    "subsets": [
+                        {
+                            "name": "live_simple",
+                            "score": 0.0,
+                            "num": 258,
+                            "num_correct": 0,
+                            "metadata": null,
+                            "is_aggregate": false
+                        },
+                        {
+                            "name": "live_multiple",
+                            "score": 0.0,
+                            "num": 1053,
+                            "num_correct": 0,
+                            "metadata": null,
+                            "is_aggregate": false
+                        },
+                        {
+                            "name": "live_parallel",
+                            "score": 0.0,
+                            "num": 16,
+                            "num_correct": 0,
+                            "metadata": null,
+                            "is_aggregate": false
+                        },
+                        {
+                            "name": "live_parallel_multiple",
+                            "score": 0.0,
+                            "num": 24,
+                            "num_correct": 0,
+                            "metadata": null,
+                            "is_aggregate": false
+                        }
+                    ]
+                },
+                {
+                    "name": [
+                        "AST_NON_LIVE"
+                    ],
+                    "num": 1150,
+                    "num_correct": 0,
+                    "score": 0.0,
+                    "macro_score": 0.0,
+                    "subsets": [
+                        {
+                            "name": "simple",
+                            "score": 0.0,
+                            "num": 400,
+                            "num_correct": 0,
+                            "metadata": null,
+                            "is_aggregate": false
+                        },
+                        {
+                            "name": "multiple",
+                            "score": 0.0,
+                            "num": 200,
+                            "num_correct": 0,
+                            "metadata": null,
+                            "is_aggregate": false
+                        },
+                        {
+                            "name": "parallel",
+                            "score": 0.0,
+                            "num": 200,
+                            "num_correct": 0,
+                            "metadata": null,
+                            "is_aggregate": false
+                        },
+                        {
+                            "name": "parallel_multiple",
+                            "score": 0.0,
+                            "num": 200,
+                            "num_correct": 0,
+                            "metadata": null,
+                            "is_aggregate": false
+                        },
+                        {
+                            "name": "java",
+                            "score": 0.0,
+                            "num": 100,
+                            "num_correct": 0,
+                            "metadata": null,
+                            "is_aggregate": false
+                        },
+                        {
+                            "name": "javascript",
+                            "score": 0.0,
+                            "num": 50,
+                            "num_correct": 0,
+                            "metadata": null,
+                            "is_aggregate": false
+                        }
+                    ]
+                },
+                {
+                    "name": [
+                        "MULTI_TURN"
+                    ],
+                    "num": 551,
+                    "num_correct": 0,
+                    "score": 0.0,
+                    "macro_score": 0.0,
+                    "subsets": [
+                        {
+                            "name": "multi_turn_base",
+                            "score": 0.0,
+                            "num": 141,
+                            "num_correct": 0,
+                            "metadata": null,
+                            "is_aggregate": false
+                        },
+                        {
+                            "name": "multi_turn_miss_func",
+                            "score": 0.0,
+                            "num": 136,
+                            "num_correct": 0,
+                            "metadata": null,
+                            "is_aggregate": false
+                        },
+                        {
+                            "name": "multi_turn_miss_param",
+                            "score": 0.0,
+                            "num": 141,
+                            "num_correct": 0,
+                            "metadata": null,
+                            "is_aggregate": false
+                        },
+                        {
+                            "name": "multi_turn_long_context",
+                            "score": 0.0,
+                            "num": 133,
+                            "num_correct": 0,
+                            "metadata": null,
+                            "is_aggregate": false
+                        }
+                    ]
+                },
+                {
+                    "name": [
+                        "RELEVANCE"
+                    ],
+                    "num": 1140,
+                    "num_correct": 1122,
+                    "score": 0.9842,
+                    "macro_score": 0.6667,
+                    "subsets": [
+                        {
+                            "name": "irrelevance",
+                            "score": 1.0,
+                            "num": 240,
+                            "num_correct": 240,
+                            "metadata": null,
+                            "is_aggregate": false
+                        },
+                        {
+                            "name": "live_relevance",
+                            "score": 0.0,
+                            "num": 18,
+                            "num_correct": 0,
+                            "metadata": null,
+                            "is_aggregate": false
+                        },
+                        {
+                            "name": "live_irrelevance",
+                            "score": 1.0,
+                            "num": 882,
+                            "num_correct": 882,
+                            "metadata": null,
+                            "is_aggregate": false
+                        }
+                    ]
+                },
+                {
+                    "name": [
+                        "-"
+                    ],
+                    "num": 0,
+                    "num_correct": null,
+                    "score": 0.0,
+                    "macro_score": 0.0,
+                    "subsets": [
+                        {
+                            "name": "NON_LIVE",
+                            "score": 0.2,
+                            "num": 1390,
+                            "num_correct": null,
+                            "metadata": null,
+                            "is_aggregate": true
+                        },
+                        {
+                            "name": "LIVE",
+                            "score": 0.3918,
+                            "num": 2251,
+                            "num_correct": null,
+                            "metadata": null,
+                            "is_aggregate": true
+                        },
+                        {
+                            "name": "MULTI_TURN",
+                            "score": 0.0,
+                            "num": 551,
+                            "num_correct": null,
+                            "metadata": null,
+                            "is_aggregate": true
+                        },
+                        {
+                            "name": "OVERALL",
+                            "score": 0.1973,
+                            "num": 4192,
+                            "num_correct": null,
+                            "metadata": null,
+                            "is_aggregate": true
+                        }
+                    ]
+                }
+            ],
+            "semantics": {
+                "semantic_id": "quality.accuracy.ratio",
+                "metric_name": "Accuracy",
+                "display_name": null,
+                "kind": "quality",
+                "direction": "higher_is_better",
+                "raw_unit": null,
+                "value_range": {
+                    "min": 0.0,
+                    "max": 1.0
+                },
+                "display_kind": "percent",
+                "display_multiplier": 100.0,
+                "display_unit": "%",
+                "display_precision": 1
+            }
+        }
+    ],
+    "analysis": "N/A",
+    "perf_metrics": {
+        "summary": {
+            "n_samples": 5953,
+            "latency": {
+                "mean": 14.921394,
+                "std": 30.894829,
+                "min": 0.065689,
+                "25%": 0.79685,
+                "50%": 1.911773,
+                "75%": 3.711023,
+                "90%": 88.464607,
+                "99%": 92.032525,
+                "max": 94.503721
+            },
+            "throughput": {
+                "avg_output_tps": 91.0,
+                "avg_req_ps": 0.067
+            },
+            "usage": {
+                "input_tokens": {
+                    "mean": 216.319335,
+                    "std": 376.879003,
+                    "min": 30.0,
+                    "25%": 48.0,
+                    "50%": 67.0,
+                    "75%": 236.0,
+                    "90%": 559.8,
+                    "99%": 1748.36,
+                    "max": 7143.0
+                },
+                "output_tokens": {
+                    "mean": 1357.914161,
+                    "std": 2815.746537,
+                    "min": 3.0,
+                    "25%": 68.0,
+                    "50%": 173.0,
+                    "75%": 338.0,
+                    "90%": 8116.0,
+                    "99%": 8153.0,
+                    "max": 8160.0
+                },
+                "total_tokens": {
+                    "mean": 1574.233496,
+                    "std": 2800.347891,
+                    "min": 37.0,
+                    "25%": 185.0,
+                    "50%": 346.0,
+                    "75%": 743.0,
+                    "90%": 8192.0,
+                    "99%": 8192.0,
+                    "max": 8192.0
+                },
+                "total_input_tokens": 1287749,
+                "total_output_tokens": 8083663,
+                "total_tokens_count": 9371412
+            }
+        },
+        "coverage": {
+            "requests_with_metrics": 5953,
+            "total_requests": 5964
+        },
+        "metric_semantics": {
+            "n_samples": {
+                "semantic_id": "diagnostic.count.items",
+                "metric_name": "Samples",
+                "display_name": null,
+                "kind": "diagnostic",
+                "direction": "none",
+                "raw_unit": null,
+                "value_range": null,
+                "display_kind": "number",
+                "display_multiplier": null,
+                "display_unit": null,
+                "display_precision": 0
+            },
+            "latency": {
+                "semantic_id": "perf.latency.seconds",
+                "metric_name": "Latency",
+                "display_name": null,
+                "kind": "quality",
+                "direction": "lower_is_better",
+                "raw_unit": "s",
+                "value_range": null,
+                "display_kind": "number",
+                "display_multiplier": null,
+                "display_unit": "s",
+                "display_precision": 3
+            },
+            "throughput.avg_output_tps": {
+                "semantic_id": "perf.throughput.tokens_per_second",
+                "metric_name": "Output Throughput",
+                "display_name": null,
+                "kind": "quality",
+                "direction": "higher_is_better",
+                "raw_unit": "tok/s",
+                "value_range": null,
+                "display_kind": "number",
+                "display_multiplier": null,
+                "display_unit": "tok/s",
+                "display_precision": 2
+            },
+            "throughput.avg_req_ps": {
+                "semantic_id": "perf.throughput.requests_per_second",
+                "metric_name": "Request Throughput",
+                "display_name": null,
+                "kind": "quality",
+                "direction": "higher_is_better",
+                "raw_unit": "req/s",
+                "value_range": null,
+                "display_kind": "number",
+                "display_multiplier": null,
+                "display_unit": "req/s",
+                "display_precision": 2
+            },
+            "usage.input_tokens": {
+                "semantic_id": "diagnostic.count.items",
+                "metric_name": "Input Tokens",
+                "display_name": null,
+                "kind": "diagnostic",
+                "direction": "none",
+                "raw_unit": null,
+                "value_range": null,
+                "display_kind": "number",
+                "display_multiplier": null,
+                "display_unit": null,
+                "display_precision": 0
+            },
+            "usage.output_tokens": {
+                "semantic_id": "diagnostic.count.items",
+                "metric_name": "Output Tokens",
+                "display_name": null,
+                "kind": "diagnostic",
+                "direction": "none",
+                "raw_unit": null,
+                "value_range": null,
+                "display_kind": "number",
+                "display_multiplier": null,
+                "display_unit": null,
+                "display_precision": 0
+            },
+            "usage.total_tokens": {
+                "semantic_id": "diagnostic.count.items",
+                "metric_name": "Total Tokens",
+                "display_name": null,
+                "kind": "diagnostic",
+                "direction": "none",
+                "raw_unit": null,
+                "value_range": null,
+                "display_kind": "number",
+                "display_multiplier": null,
+                "display_unit": null,
+                "display_precision": 0
+            }
+        }
+    },
+    "primary_metric_identity": {
+        "name": "accuracy",
+        "aggregation": "mean",
+        "dimensions": {}
+    },
+    "primary_metric_unavailable_reason": null,
+    "judge_summary": null,
+    "execution_summary": {
+        "requested": 4441,
+        "succeeded": 4192,
+        "errored": 249,
+        "incomplete": true,
+        "subsets": {
+            "simple": {
+                "requested": 400,
+                "succeeded": 400,
+                "errored": 0
+            },
+            "multiple": {
+                "requested": 200,
+                "succeeded": 200,
+                "errored": 0
+            },
+            "parallel": {
+                "requested": 200,
+                "succeeded": 200,
+                "errored": 0
+            },
+            "parallel_multiple": {
+                "requested": 200,
+                "succeeded": 200,
+                "errored": 0
+            },
+            "java": {
+                "requested": 100,
+                "succeeded": 100,
+                "errored": 0
+            },
+            "javascript": {
+                "requested": 50,
+                "succeeded": 50,
+                "errored": 0
+            },
+            "live_simple": {
+                "requested": 258,
+                "succeeded": 258,
+                "errored": 0
+            },
+            "live_multiple": {
+                "requested": 1053,
+                "succeeded": 1053,
+                "errored": 0
+            },
+            "live_parallel": {
+                "requested": 16,
+                "succeeded": 16,
+                "errored": 0
+            },
+            "live_parallel_multiple": {
+                "requested": 24,
+                "succeeded": 24,
+                "errored": 0
+            },
+            "irrelevance": {
+                "requested": 240,
+                "succeeded": 240,
+                "errored": 0
+            },
+            "live_relevance": {
+                "requested": 18,
+                "succeeded": 18,
+                "errored": 0
+            },
+            "live_irrelevance": {
+                "requested": 882,
+                "succeeded": 882,
+                "errored": 0
+            },
+            "multi_turn_base": {
+                "requested": 200,
+                "succeeded": 141,
+                "errored": 59
+            },
+            "multi_turn_miss_func": {
+                "requested": 200,
+                "succeeded": 136,
+                "errored": 64
+            },
+            "multi_turn_miss_param": {
+                "requested": 200,
+                "succeeded": 141,
+                "errored": 59
+            },
+            "multi_turn_long_context": {
+                "requested": 200,
+                "succeeded": 133,
+                "errored": 67
+            }
+        }
+    },
+    "num": 4192
+}
