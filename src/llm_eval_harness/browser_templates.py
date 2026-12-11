@@ -26,6 +26,7 @@ INDEX_HTML = r'''<!doctype html>
 <footer class="wrap site-footer">
   <span id="footer-note"></span>
 </footer>
+<div id="tooltip" class="tooltip" role="tooltip"></div>
 <script src="data.js"></script>
 <script src="app.js"></script>
 </body>
@@ -187,6 +188,42 @@ td.name .drill {
 }
 tr.clickable { cursor: pointer; }
 tr.clickable:hover td.name { color: var(--link); }
+.help {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 15px; height: 15px;
+  margin-left: 7px;
+  border: 1px solid var(--border);
+  border-radius: 50%;
+  color: var(--muted);
+  font-size: 10px;
+  font-weight: 700;
+  line-height: 1;
+  cursor: help;
+  vertical-align: 1px;
+}
+.help:hover { color: var(--accent); border-color: var(--accent); }
+/* Tooltip lives on <body> (see #tooltip) so .card's overflow cannot clip it. */
+.tooltip {
+  position: fixed;
+  display: none;
+  width: max-content;
+  max-width: 280px;
+  padding: 8px 10px;
+  background: var(--fg);
+  color: var(--bg);
+  border-radius: 6px;
+  font-size: 12px;
+  font-weight: 400;
+  line-height: 1.45;
+  text-align: left;
+  box-shadow: var(--shadow);
+  pointer-events: none;
+  z-index: 100;
+}
+.tooltip.show { display: block; }
 
 .cell-val { display: flex; align-items: center; gap: 10px; justify-content: flex-end; }
 .cell-val .num { font-variant-numeric: tabular-nums; font-weight: 600; min-width: 56px; text-align: right; }
@@ -476,8 +513,9 @@ APP_JS = r'''/* Model Browser — vanilla JS SPA with hash routing. */
         var parts = Object.keys(n.metrics).map(function (k) { return k + ": " + fmt(n.metrics[k]); });
         if (parts.length) tip = ' title="' + esc(parts.join("\n")) + '"';
       }
+      var help = n.desc ? '<span class="help" data-tip="' + esc(n.desc) + '">?</span>' : "";
       html += '<tr class="' + (drillable ? "clickable" : "") + '" data-name="' + esc(n.name) + '">';
-      html += '<td class="name">' + esc(displayName(n)) + (drillable ? '<span class="drill">▸</span>' : "") + "</td>";
+      html += '<td class="name">' + esc(displayName(n)) + help + (drillable ? '<span class="drill">▸</span>' : "") + "</td>";
       html += "<td" + tip + ">" + cellHtml(n.value === undefined ? null : n.value, group.color) + "</td>";
       html += "</tr>";
     });
@@ -501,8 +539,35 @@ APP_JS = r'''/* Model Browser — vanilla JS SPA with hash routing. */
     });
   }
 
+  /* ---------- hover tooltip ---------- */
+  // The tooltip element lives on <body>, not inside the table card, so the
+  // card's overflow-x cannot clip it.
+  var tipEl = document.getElementById("tooltip");
+  function hideTip() { if (tipEl) tipEl.classList.remove("show"); }
+  function showTip(el) {
+    if (!tipEl) return;
+    tipEl.textContent = el.getAttribute("data-tip") || "";
+    tipEl.classList.add("show");
+    var r = el.getBoundingClientRect();
+    var tw = tipEl.offsetWidth, th = tipEl.offsetHeight;
+    var left = Math.min(Math.max(8, r.left + r.width / 2 - tw / 2), window.innerWidth - tw - 8);
+    var top = r.top - th - 8;
+    if (top < 8) top = r.bottom + 8;
+    tipEl.style.left = left + "px";
+    tipEl.style.top = top + "px";
+  }
+  main.addEventListener("mouseover", function (e) {
+    var t = e.target && e.target.closest ? e.target.closest(".help") : null;
+    if (t && t.getAttribute("data-tip")) showTip(t); else hideTip();
+  });
+  main.addEventListener("mouseout", function (e) {
+    if (e.target && e.target.closest && e.target.closest(".help")) hideTip();
+  });
+  window.addEventListener("scroll", hideTip, true);
+
   /* ---------- routing ---------- */
   function route() {
+    hideTip();
     var hash = location.hash || "#/";
     var parts = hash.replace(/^#\/?/, "").split("/").map(decodeURIComponent);
     if (parts[0] === "model" && parts[1] && modelById(parts[1])) {

@@ -82,6 +82,119 @@ IFEVAL_METRIC_LABELS = {
     "inst_level_loose": "Instruction-level loose",
 }
 
+# Short hover descriptions for benchmark / benchmark-group nodes in the
+# drill-down views (the top-level task groups already have blurbs).
+TASK_DESCRIPTIONS = {
+    # General benchmarks
+    "arc_challenge": "ARC (AI2 Reasoning Challenge): grade-school science multiple-choice questions.",
+    "gsm8k": "GSM8K: grade-school math word problems, scored by exact match.",
+    "hellaswag": "HellaSwag: commonsense sentence completion (acc_norm shown).",
+    "truthfulqa_mc2": "TruthfulQA (mc2): multiple-choice questions probing truthfulness and misconception resistance.",
+    "winogrande": "WinoGrande: commonsense pronoun-resolution (fill-in-the-blank) problems.",
+    # MMLU
+    "mmlu": "MMLU: Massive Multitask Language Understanding — 57 subjects, 4-option multiple choice.",
+    "mmlu_stem": "MMLU STEM category (science, technology, engineering, math subjects).",
+    "mmlu_humanities": "MMLU humanities category.",
+    "mmlu_social_sciences": "MMLU social sciences category.",
+    "mmlu_other": "MMLU 'other' category (business, health, miscellaneous).",
+    "mmlu_abstract_algebra": "MMLU: abstract algebra (groups, rings, fields).",
+    "mmlu_anatomy": "MMLU: human anatomy.",
+    "mmlu_astronomy": "MMLU: astronomy.",
+    "mmlu_college_biology": "MMLU: college-level biology.",
+    "mmlu_college_chemistry": "MMLU: college-level chemistry.",
+    "mmlu_college_computer_science": "MMLU: college-level computer science.",
+    "mmlu_college_mathematics": "MMLU: college-level mathematics.",
+    "mmlu_college_physics": "MMLU: college-level physics.",
+    "mmlu_computer_security": "MMLU: computer security.",
+    "mmlu_conceptual_physics": "MMLU: conceptual physics.",
+    "mmlu_electrical_engineering": "MMLU: electrical engineering.",
+    "mmlu_elementary_mathematics": "MMLU: elementary mathematics.",
+    "mmlu_high_school_biology": "MMLU: high-school biology.",
+    "mmlu_high_school_chemistry": "MMLU: high-school chemistry.",
+    "mmlu_high_school_computer_science": "MMLU: high-school computer science.",
+    "mmlu_high_school_mathematics": "MMLU: high-school mathematics.",
+    "mmlu_high_school_physics": "MMLU: high-school physics.",
+    "mmlu_high_school_statistics": "MMLU: high-school statistics.",
+    "mmlu_machine_learning": "MMLU: machine learning.",
+    "mmlu_business_ethics": "MMLU: business ethics.",
+    "mmlu_clinical_knowledge": "MMLU: clinical knowledge.",
+    "mmlu_college_medicine": "MMLU: college-level medicine.",
+    "mmlu_global_facts": "MMLU: global facts (broad world knowledge).",
+    "mmlu_human_aging": "MMLU: human aging.",
+    "mmlu_management": "MMLU: management.",
+    "mmlu_marketing": "MMLU: marketing.",
+    "mmlu_medical_genetics": "MMLU: medical genetics.",
+    "mmlu_miscellaneous": "MMLU: miscellaneous knowledge.",
+    "mmlu_nutrition": "MMLU: nutrition.",
+    "mmlu_professional_accounting": "MMLU: professional accounting.",
+    "mmlu_professional_medicine": "MMLU: professional medicine.",
+    "mmlu_virology": "MMLU: virology.",
+    "mmlu_econometrics": "MMLU: econometrics.",
+    "mmlu_high_school_geography": "MMLU: high-school geography.",
+    "mmlu_high_school_government_and_politics": "MMLU: high-school government and politics.",
+    "mmlu_high_school_macroeconomics": "MMLU: high-school macroeconomics.",
+    "mmlu_high_school_microeconomics": "MMLU: high-school microeconomics.",
+    "mmlu_high_school_psychology": "MMLU: high-school psychology.",
+    "mmlu_human_sexuality": "MMLU: human sexuality.",
+    "mmlu_professional_psychology": "MMLU: professional psychology.",
+    "mmlu_public_relations": "MMLU: public relations.",
+    "mmlu_security_studies": "MMLU: security studies.",
+    "mmlu_sociology": "MMLU: sociology.",
+    "mmlu_us_foreign_policy": "MMLU: US foreign policy.",
+    "mmlu_formal_logic": "MMLU: formal logic.",
+    "mmlu_high_school_european_history": "MMLU: high-school European history.",
+    "mmlu_high_school_us_history": "MMLU: high-school US history.",
+    "mmlu_high_school_world_history": "MMLU: high-school world history.",
+    "mmlu_international_law": "MMLU: international law.",
+    "mmlu_jurisprudence": "MMLU: jurisprudence.",
+    "mmlu_logical_fallacies": "MMLU: logical fallacies.",
+    "mmlu_moral_disputes": "MMLU: moral disputes.",
+    "mmlu_moral_scenarios": "MMLU: moral scenarios.",
+    "mmlu_philosophy": "MMLU: philosophy.",
+    "mmlu_prehistory": "MMLU: prehistory.",
+    "mmlu_professional_law": "MMLU: professional law.",
+    "mmlu_world_religions": "MMLU: world religions.",
+    # Chat (MT-Bench)
+    "mt_bench": "MT-Bench: multi-turn dialogue benchmark, LLM-judged on a 1-10 scale (shown as %).",
+    "writing": "MT-Bench: writing category.",
+    "roleplay": "MT-Bench: roleplay category.",
+    "reasoning": "MT-Bench: reasoning category.",
+    "math": "MT-Bench: math category.",
+    "coding": "MT-Bench: coding category.",
+    "extraction": "MT-Bench: extraction category.",
+    "stem": "MT-Bench: STEM category.",
+    "humanities": "MT-Bench: humanities category.",
+    # IFEval
+    "ifeval": "IFEval: instruction-following with verifiable constraints (e.g. 'write at least 100 words').",
+    "prompt_level_strict": "IFEval: prompt-level strict accuracy.",
+    "inst_level_strict": "IFEval: instruction-level strict accuracy.",
+    "prompt_level_loose": "IFEval: prompt-level loose accuracy.",
+    "inst_level_loose": "IFEval: instruction-level loose accuracy.",
+    # Tool calling (BFCL v3)
+    "bfcl_v3": "BFCL v3 (Berkeley Function Calling Leaderboard): function/tool-calling accuracy.",
+    "AST_LIVE": "BFCL live AST subset: real user questions with live tools.",
+    "AST_NON_LIVE": "BFCL non-live AST subset: curated function-calling questions.",
+    "live_simple": "BFCL live: single simple tool call.",
+    "live_multiple": "BFCL live: multiple tool calls.",
+    "live_parallel": "BFCL live: parallel tool calls.",
+    "live_parallel_multiple": "BFCL live: parallel and multiple tool calls.",
+    "simple": "BFCL non-live: single simple call (Python).",
+    "multiple": "BFCL non-live: multiple calls.",
+    "parallel": "BFCL non-live: parallel calls.",
+    "parallel_multiple": "BFCL non-live: parallel and multiple calls.",
+    "java": "BFCL non-live: Java function calls.",
+    "javascript": "BFCL non-live: JavaScript function calls.",
+    "MULTI_TURN": "BFCL multi-turn: tool use across multiple conversation turns.",
+    "multi_turn_base": "BFCL multi-turn: base scenario.",
+    "multi_turn_miss_func": "BFCL multi-turn: scenario with a missing function.",
+    "multi_turn_miss_param": "BFCL multi-turn: scenario with a missing parameter.",
+    "multi_turn_long_context": "BFCL multi-turn: long-context scenario.",
+    "RELEVANCE": "BFCL relevance detection: judging whether a tool call is relevant to the user query.",
+    "irrelevance": "BFCL: irrelevant queries (model should not call any tool).",
+    "live_relevance": "BFCL: live relevance detection.",
+    "live_irrelevance": "BFCL: live irrelevance detection.",
+}
+
 
 # ---------------------------------------------------------------------------
 # Metric helpers
@@ -131,17 +244,24 @@ def _children_of(node: dict) -> list[dict]:
     return list(subs.values())
 
 
+def _with_desc(node: dict) -> dict:
+    desc = TASK_DESCRIPTIONS.get(node["name"])
+    if desc:
+        node["desc"] = desc
+    return node
+
+
 def _tree(node: dict, priority: list[str], scale: float) -> dict:
     """One display node: {name, value, metrics, children} (value in %)."""
     metrics = _flat_metrics(node)
     primary = _primary(metrics, priority)
     value = metrics[primary] / scale * 100 if primary else None
-    return {
+    return _with_desc({
         "name": node.get("name") or "?",
         "value": value,
         "metrics": _display_metrics(metrics, scale),
         "children": [_tree(c, priority, scale) for c in _children_of(node)],
-    }
+    })
 
 
 def _general_tree(benchmarks: dict) -> list[dict]:
@@ -163,23 +283,23 @@ def _ifeval_tree(benchmarks: dict) -> list[dict]:
     if not node:
         return []
     metrics = _flat_metrics(node)
-    root = {
+    root = _with_desc({
         "name": IFEVAL_TASK,
         "value": _ifeval_group_value(metrics),
         "metrics": _display_metrics(metrics, 1.0),
         "children": [
-            {
+            _with_desc({
                 "name": key,
                 "label": IFEVAL_METRIC_LABELS.get(key, key),
                 "value": metrics[key] * 100,
                 "metrics": {IFEVAL_METRIC_LABELS.get(key, key): metrics[key] * 100},
                 "children": [],
-            }
+            })
             for key in ("prompt_level_strict", "inst_level_strict",
                         "prompt_level_loose", "inst_level_loose")
             if key in metrics
         ],
-    }
+    })
     return [root]
 
 
