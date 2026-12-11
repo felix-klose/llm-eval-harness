@@ -20,7 +20,6 @@ dependencies = [
 [project.scripts]
 llm-eval-harness = "llm_eval_harness.cli:main"
 run-evals = "llm_eval_harness.run_evals:main"
-lm-eval-llama-server = "llm_eval_harness.lm_eval_llama_server:main"
 
 [tool.setuptools.packages.find]
 where = ["src"]

@@ -1,9 +1,8 @@
 #!/usr/bin/env python
 """gguf_lm.py: run lm-eval-harness loglikelihood tasks locally on a GGUF file.
 
-Instead of scoring through the llama.cpp server (one HTTP round trip per
-continuation token — see llama_server_lm.py), the target GGUF is loaded
-directly as a transformers ``PreTrainedModel`` and handed to lm-eval's HFLM.
+The target GGUF is loaded directly as a transformers
+``PreTrainedModel`` and handed to lm-eval's HFLM.
 HFLM scores whole requests in batched forward passes on the GPU, with
 ``batch_size="auto"`` probing the largest batch that fits in VRAM.
 
@@ -16,7 +15,7 @@ Typical flow inside ``llm-eval-harness run``:
     1. download missing GGUFs
     2. run_lm_eval_tasks_gguf(...)   <- this module, model loaded + unloaded
     3. start llama-server
-    4. run the EvalScope tasks (and lm-eval tasks when using the API backend)
+    4. run the EvalScope generation tasks against the server
 """
 
 from __future__ import annotations
@@ -27,7 +26,7 @@ import logging
 import time
 from pathlib import Path
 
-from .run_evals import HELLASWAG_LIMIT, lm_eval_scores
+from .run_evals import lm_eval_scores
 
 logger = logging.getLogger("llm_eval_harness.gguf_lm")
 
@@ -85,15 +84,6 @@ def release_vram() -> float:
     return 0.0
 
 
-def _task_limit(task: str, limit: int | None) -> int | None:
-    """Per-task sample cap, same convention as run_evals.run_suite."""
-    if limit is not None:
-        return limit
-    if task == "hellaswag":
-        return HELLASWAG_LIMIT
-    return None
-
-
 def run_lm_eval_tasks_gguf(
     *,
     tasks: list[str],
@@ -107,7 +97,7 @@ def run_lm_eval_tasks_gguf(
 
     Loads the GGUF once as a transformers PreTrainedModel, runs every task
     through lm-eval's HFLM (``batch_size="auto"``), writes one results JSON
-    per task under ``<output_dir>/lm-eval/`` (same layout as the API backend),
+    per task under ``<output_dir>/lm-eval/``,
     then unloads the model and frees the VRAM.
 
     Returns a plain-data summary dict (no references to the model):
@@ -136,7 +126,7 @@ def run_lm_eval_tasks_gguf(
                     model=lm,
                     tasks=[task],
                     num_fewshot=fewshot_map.get(task, 0),
-                    limit=_task_limit(task, limit),
+                    limit=limit,
                     log_samples=False,
                 )
                 if results is None:

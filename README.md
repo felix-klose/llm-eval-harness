@@ -9,25 +9,23 @@ Two evaluation engines are used, chosen per task:
 
 | Task | Engine | Protocol |
 |---|---|---|
-| `mmlu` | lm-eval-harness | loglikelihood (acc_norm) |
-| `arc_challenge` | lm-eval-harness | loglikelihood (acc_norm) |
-| `hellaswag` | lm-eval-harness | loglikelihood (acc_norm) |
-| `winogrande` | lm-eval-harness | loglikelihood (acc_norm) |
-| `truthfulqa_mc2` | lm-eval-harness | loglikelihood (mc2) |
-| `gsm8k` (5-shot) | lm-eval-harness | loglikelihood (acc) |
+| `mmlu` | lm-eval-harness (local GGUF) | loglikelihood (acc_norm) |
+| `arc_challenge` | lm-eval-harness (local GGUF) | loglikelihood (acc_norm) |
+| `hellaswag` | lm-eval-harness (local GGUF) | loglikelihood (acc_norm) |
+| `winogrande` | lm-eval-harness (local GGUF) | loglikelihood (acc_norm) |
+| `truthfulqa_mc2` | lm-eval-harness (local GGUF) | loglikelihood (mc2) |
+| `gsm8k` | EvalScope | generation (exact-match acc) |
 | `ifeval` | EvalScope | generation |
 | `mt_bench` | EvalScope | generation, LLM-judged |
 | `bfcl_v3` (all 17 subsets) | EvalScope | generation, function calling |
 
-The lm-eval loglikelihood tasks have two backends (`--llm-eval-backend`):
-
-- `gguf` (default): the target GGUF is loaded directly as a transformers
-  `PreTrainedModel` and scored by lm-eval's HFLM in batched GPU forward
-  passes (`batch_size="auto"`). This runs **before** the llama.cpp server
-  is started; the model is then fully unloaded (all references dropped,
-  GC + CUDA cache emptied) so its VRAM is free for the server.
-- `api`: scoring goes through the llama.cpp server (one HTTP request per
-  continuation token). Kept for performance comparisons.
+The lm-eval loglikelihood tasks run **locally on the target GGUF**: it is
+loaded directly as a transformers `PreTrainedModel` and scored by lm-eval's
+HFLM in batched GPU forward passes (`batch_size="auto"`). This runs **before**
+the llama.cpp server is started; the model is then fully unloaded (all
+references dropped, GC + CUDA cache emptied) so its VRAM is free for the
+server. The generation tasks (gsm8k included — it is a generation task, not
+loglikelihood) go through the server's API via EvalScope.
 
 Notes:
 
@@ -62,9 +60,8 @@ This installs the Python dependencies (declared in `pyproject.toml`:
 `lm_eval`, `evalscope[bfcl,ifeval]`, `bfcl-eval`, ...) and registers the CLIs:
 
 - `llm-eval-harness` — the unified CLI (download + serve + eval)
-- `run-evals` — standalone eval runner (assumes a server is already running)
-- `lm-eval-llama-server` — the stock `lm-eval` CLI with the custom
-  `llama-server` model registered
+- `run-evals` — standalone eval runner for the generation tasks (assumes a
+  server is already running)
 
 ## Usage
 
@@ -87,11 +84,11 @@ This installs the Python dependencies (declared in `pyproject.toml`:
 
 The CLI downloads both the target and judge models into `./models/` (once),
 then runs the pipeline in phases: (1) the lm-eval loglikelihood tasks on the
-local GGUF backend (model loaded and unloaded again, no server needed),
-(2) `llama-server` in router mode, (3) the remaining EvalScope tasks (and
-the lm-eval tasks when `--llm-eval-backend api` is given), (4) server
-shutdown. If no server-based tasks are selected, the server is not started
-at all. Results land in `./results/<alias>/` (see below).
+local GGUF (model loaded and unloaded again, no server needed), (2)
+`llama-server` in router mode, (3) the EvalScope generation tasks (gsm8k,
+ifeval, mt_bench, bfcl_v3), (4) server shutdown. If no server-based tasks
+are selected, the server is not started at all. Results land in
+`./results/<alias>/` (see below).
 
 ### Serve and eval separately
 
@@ -154,15 +151,6 @@ average of prompt-/instruction-level strict accuracy; Tool Calling: BFCL v3
 accuracy). Clicking a group scaffolds down into the atomic tasks of the
 harness hierarchy. All values are percentages, tables are sortable by name
 or any value, and the site supports light/dark mode.
-
-### Drive lm-eval directly
-
-```bash
-.venv/bin/lm-eval-llama-server run \
-    --model llama-server \
-    --model_args base_url=http://localhost:8080,model=<model-id>,num_threads=4 \
-    --tasks hellaswag --num_fewshot 10 --batch_size auto
-```
 
 See `llm-eval-harness --help` and `llm-eval-harness <subcommand> --help`
 for all options (port, slots, ctx-per-slot, concurrency, etc.).

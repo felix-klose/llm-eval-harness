@@ -3,9 +3,8 @@
 
 Subcommands:
     run    Download models, run the lm-eval loglikelihood tasks on the local
-           GGUF (default; --llm-eval-backend api scores them via the server
-           instead), start the router server, run the remaining evals, then
-           stop the server. (The full pipeline in one command.)
+           GGUF, start the router server, run the generation evals against
+           it, then stop the server. (The full pipeline in one command.)
     serve  Download models and start the router server (blocks until
            Ctrl+C). Use this when you want to run evals separately.
     eval   Run the eval suite against an already-running server.
@@ -45,7 +44,6 @@ from .run_evals import (
     DEFAULT_BFCL_SUBSETS,
     DEFAULT_DATASETS,
     DEFAULT_FEWSHOT,
-    LLM_EVAL_BACKENDS,
     run_suite,
     split_datasets,
 )
@@ -111,13 +109,6 @@ def _add_eval_args(p: argparse.ArgumentParser) -> None:
                    help="EvalScope only: BFCL v3 subsets to run")
     p.add_argument("--fewshot", default="{}",
                    help="JSON dict of lm-eval task -> num_fewshot overrides")
-    p.add_argument("--llm-eval-backend", choices=LLM_EVAL_BACKENDS, default="gguf",
-                   help="Backend for the lm-eval loglikelihood tasks: 'gguf' "
-                        "loads the target GGUF directly as a transformers "
-                        "model and scores in batched GPU forward passes "
-                        "(default); 'api' scores through the llama.cpp "
-                        "server (previous behaviour, kept for performance "
-                        "comparisons)")
     p.add_argument("--http-logs", action="store_true",
                    help="Keep per-request httpx INFO logs")
 
@@ -151,9 +142,9 @@ def build_parser() -> argparse.ArgumentParser:
     eval_p.add_argument("--output-dir", default=None,
                         help="Default: ./results/<alias derived from --model-id>")
     eval_p.add_argument("--target-gguf", default=None,
-                        help="Local GGUF file of the model under test, used by "
-                             "--llm-eval-backend gguf (default: auto-detected "
-                             "from ./models via --model-id)")
+                        help="Local GGUF file of the model under test, used for "
+                             "the local lm-eval loglikelihood phase (default: "
+                             "auto-detected from ./models via --model-id)")
     _add_eval_args(eval_p)
 
     report_p = sub.add_parser(
@@ -229,19 +220,17 @@ def _build_config(args) -> HarnessConfig:
 # Subcommand handlers
 # ---------------------------------------------------------------------------
 
-def _run_local_lm_phase(args, lm_tasks, target_gguf, output_dir) -> list[str]:
-    """Run the lm-eval loglikelihood tasks on the local GGUF backend, if the
-    selected backend is "gguf". The model is loaded, evaluated and unloaded
-    (VRAM freed) inside this call, before any server is started.
+def _run_local_lm_phase(args, lm_tasks, target_gguf, output_dir) -> None:
+    """Run the lm-eval loglikelihood tasks locally on the GGUF (HFLM).
 
-    Returns the lm-eval datasets that still need the server (empty for the
-    gguf backend, all of them for the api backend).
+    The model is loaded, evaluated and unloaded (VRAM freed) inside this
+    call, before any server is started.
     """
-    if args.llm_eval_backend != "gguf" or not lm_tasks:
-        return lm_tasks
+    if not lm_tasks:
+        return
     if target_gguf is None:
-        print("ERROR: --llm-eval-backend gguf requires the local GGUF file; "
-              "pass --target-gguf.", file=sys.stderr)
+        print("ERROR: the lm-eval loglikelihood tasks need the local GGUF "
+              "file; pass --target-gguf.", file=sys.stderr)
         raise SystemExit(1)
     from .gguf_lm import run_lm_eval_tasks_gguf
 
@@ -255,7 +244,6 @@ def _run_local_lm_phase(args, lm_tasks, target_gguf, output_dir) -> list[str]:
         limit=args.limit,
         output_dir=output_dir,
     )
-    return []
 
 
 def _write_report(output_dir, model_id, alias) -> None:
@@ -285,15 +273,15 @@ def cmd_run(args) -> int:
 
     # Step 2 (optional): loglikelihood tasks on the local GGUF model, before
     # the server is started, so the transformers model's VRAM is released again.
-    server_lm_tasks = _run_local_lm_phase(args, lm_tasks, target_local, output_dir)
-    server_tasks = es_tasks + server_lm_tasks
+    _run_local_lm_phase(args, lm_tasks, target_local, output_dir)
+    server_tasks = es_tasks
 
     if server_tasks:
         print("\n== Step 3: starting server ==")
         from .server import start_server, stop_server
         proc = start_server(cfg, target_local, judge_local, target_id, judge_id)
         try:
-            print("\n== Step 4: running remaining evals against the server ==")
+            print("\n== Step 4: running generation evals against the server ==")
             run_suite(
                 model_id=target_id,
                 judge_model_id=judge_id,
@@ -310,7 +298,6 @@ def cmd_run(args) -> int:
                 bfcl_max_tokens=args.bfcl_max_tokens,
                 no_fc_model=args.no_fc_model,
                 bfcl_subsets=args.bfcl_subsets,
-                fewshot=json.loads(args.fewshot),
                 http_logs=args.http_logs,
             )
         finally:
@@ -353,8 +340,8 @@ def cmd_serve(args) -> int:
 
 
 def cmd_eval(args) -> int:
-    """Run evals; lm-eval loglikelihood tasks may run on the local GGUF
-    backend, the remaining tasks against an already-running server."""
+    """Run evals; the lm-eval loglikelihood tasks run locally on the GGUF,
+    the generation tasks against an already-running server."""
     from .config import PROJECT_ROOT
 
     base_url = args.base_url or f"http://{args.host}:{args.port}/v1"
@@ -365,22 +352,21 @@ def cmd_eval(args) -> int:
     lm_tasks, es_tasks = split_datasets(args.datasets)
 
     target_gguf = args.target_gguf
-    if args.llm_eval_backend == "gguf" and lm_tasks and target_gguf is None:
+    if lm_tasks and target_gguf is None:
         target_gguf = find_gguf_for_model_id(args.model_id, PROJECT_ROOT / "models")
         if target_gguf is not None:
             print(f"Auto-detected local GGUF for '{args.model_id}': {target_gguf}")
 
-    server_lm_tasks = _run_local_lm_phase(args, lm_tasks, target_gguf, output_dir)
-    server_tasks = es_tasks + server_lm_tasks
+    _run_local_lm_phase(args, lm_tasks, target_gguf, output_dir)
 
-    if server_tasks:
+    if es_tasks:
         run_suite(
             model_id=args.model_id,
             judge_model_id=args.judge_model_id,
             base_url=base_url,
             api_key=args.api_key,
             concurrency=args.concurrency,
-            datasets=server_tasks,
+            datasets=es_tasks,
             limit=args.limit,
             output_dir=output_dir,
             alias=alias,
@@ -390,7 +376,6 @@ def cmd_eval(args) -> int:
             bfcl_max_tokens=args.bfcl_max_tokens,
             no_fc_model=args.no_fc_model,
             bfcl_subsets=args.bfcl_subsets,
-            fewshot=json.loads(args.fewshot),
             http_logs=args.http_logs,
         )
     else:

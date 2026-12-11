@@ -38,10 +38,11 @@ IFEVAL_TASK = "ifeval"
 TOOLS_TASK = "bfcl_v3"
 NON_GENERAL_TASKS = {CHAT_TASK, IFEVAL_TASK, TOOLS_TASK}
 
-# lm-eval metric priority: acc_norm where applicable, else acc, else
-# gsm8k's exact_match.
+# Metric priority for the general tasks: acc_norm where applicable, else
+# acc (lm-eval's "acc,none" or EvalScope's "acc", e.g. gsm8k), else
+# exact_match variants.
 LM_PRIMARY_KEYS = [
-    "acc_norm,none", "acc,none",
+    "acc_norm,none", "acc,none", "acc",
     "exact_match,strict-match", "exact_match,flexible-extract",
 ]
 # MT-Bench metrics live on a [1-10] scale.
@@ -87,7 +88,7 @@ IFEVAL_METRIC_LABELS = {
 TASK_DESCRIPTIONS = {
     # General benchmarks
     "arc_challenge": "ARC (AI2 Reasoning Challenge): grade-school science multiple-choice questions.",
-    "gsm8k": "GSM8K: grade-school math word problems, scored by exact match.",
+    "gsm8k": "GSM8K: grade-school math word problems, generated CoT answers scored by exact-match accuracy.",
     "hellaswag": "HellaSwag: commonsense sentence completion (acc_norm shown).",
     "truthfulqa_mc2": "TruthfulQA (mc2): multiple-choice questions probing truthfulness and misconception resistance.",
     "winogrande": "WinoGrande: commonsense pronoun-resolution (fill-in-the-blank) problems.",

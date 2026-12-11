@@ -1,24 +1,20 @@
 #!/usr/bin/env python
-"""run_evals: run the benchmark suite against a llama.cpp router server.
+"""run_evals: run the generation benchmark suite against a llama.cpp router
+server via its OpenAI-compatible API.
 
 Two engines are used, chosen per task:
 
   * lm-eval-harness (loglikelihood / multiple-choice scoring):
         mmlu (replaces mmlu_redux, which lm-eval does not support for
         loglikelihood), arc_challenge, hellaswag, winogrande,
-        truthfulqa_mc2 (replaces truthful_qa), gsm8k (5-shot)
-    Two backends (--llm-eval-backend): "gguf" loads the target GGUF directly
-    as a transformers model and scores in batched GPU forward passes (see
-    gguf_lm.py; used before the server is started); "api" scores through the
-    llama.cpp server via simple_evaluate() with the custom `llama-server`
-    model (this module's run_lm_eval_task). Both write the full results to
-    a JSON file under the output dir.
+        truthfulqa_mc2 (replaces truthful_qa)
+    These run locally on the target GGUF through lm-eval's HFLM in batched
+    GPU forward passes (see gguf_lm.py), driven by the unified CLI before
+    the server is started — there is no server-based lm-eval path.
 
-  * EvalScope (generation-based protocols):
-        ifeval, mt_bench (judged by the judge model on the same server),
-        bfcl_v3 (function calling; needs the evalscope[bfcl] extra)
-
-Few-shot: everything is zero-shot except gsm8k (5-shot).
+  * EvalScope (generation-based protocols, via the server API):
+        gsm8k, ifeval, mt_bench (judged by the judge model on the same
+        server), bfcl_v3 (function calling; needs the evalscope[bfcl] extra)
 
 Important: the lm-eval tasks report loglikelihood metrics (acc_norm, mc2,
 ...) that ARE comparable to published leaderboard values. The EvalScope tasks
@@ -26,7 +22,8 @@ report EvalScope-protocol scores (judge scores, generation accuracy), which
 are NOT comparable to lm-eval leaderboard numbers.
 
 This module is normally driven by the unified ``llm-eval-harness`` CLI
-(cli.py); ``run_suite()`` is the programmatic entry point.
+(cli.py); ``run_suite()`` is the programmatic entry point for the
+server-based generation tasks.
 """
 
 import argparse
@@ -42,26 +39,21 @@ from .config import PROJECT_ROOT
 
 DEFAULT_OUTPUT_DIR = PROJECT_ROOT / "results"
 
-# Tasks run through lm-eval-harness (loglikelihood scoring).
+# Tasks run through lm-eval-harness on the local GGUF (loglikelihood
+# scoring; driven by the CLI via gguf_lm.py, not through this module).
 LM_EVAL_TASKS = [
     "mmlu", "arc_challenge", "hellaswag", "winogrande", "truthfulqa_mc2",
-    "gsm8k",
 ]
 
-# Tasks run through EvalScope (generation-based protocols).
-EVALSCOPE_TASKS = ["ifeval", "mt_bench", "bfcl_v3"]
+# Tasks run through EvalScope against the server API (generation-based
+# protocols). gsm8k is a generation task (5-shot CoT in lm-eval), so it
+# goes through the API like the other generation benchmarks.
+EVALSCOPE_TASKS = ["gsm8k", "ifeval", "mt_bench", "bfcl_v3"]
 
 ALL_DATASETS = LM_EVAL_TASKS + EVALSCOPE_TASKS
 
 # Default suite: all tasks from both engines.
 DEFAULT_DATASETS = list(ALL_DATASETS)
-
-# Backends for the lm-eval loglikelihood tasks:
-#   "gguf" — load the target GGUF directly as a transformers model (see
-#            gguf_lm.py); fast batched scoring, no server needed.
-#   "api"  — score through the llama.cpp server (llama_server_lm.py); the
-#            previous behaviour, kept for performance comparisons.
-LLM_EVAL_BACKENDS = ["gguf", "api"]
 
 
 def split_datasets(datasets):
@@ -70,15 +62,10 @@ def split_datasets(datasets):
     es_tasks = [d for d in datasets if d in EVALSCOPE_TASKS]
     return lm_tasks, es_tasks
 
-# Few-shot counts for the lm-eval tasks. Everything is zero-shot except
-# gsm8k (5-shot).
+# Few-shot counts for the lm-eval tasks: everything is zero-shot.
+# (gsm8k runs through EvalScope now, which applies its own few-shot CoT
+# prompt.)
 DEFAULT_FEWSHOT = {task: 0 for task in LM_EVAL_TASKS}
-DEFAULT_FEWSHOT["gsm8k"] = 5
-
-# Default sample cap for hellaswag (the full validation set is ~10k
-# samples). Used only when no --limit is given; an explicit --limit
-# still takes precedence.
-HELLASWAG_LIMIT = 1000
 
 # BFCL v3 subsets: all 17, including multi_turn_long_context (its prompts are
 # deliberately huge; it needs a large ctx-per-slot on the server).
@@ -116,42 +103,8 @@ def check_server(base_url, api_key, needed_ids):
 
 
 # ---------------------------------------------------------------------------
-# lm-eval-harness engine (loglikelihood tasks)
+# lm-eval helpers (used by the local GGUF backend in gguf_lm.py)
 # ---------------------------------------------------------------------------
-
-def run_lm_eval_task(task, model_id, concurrency, fewshot, limit, root_url,
-                     output_dir):
-    """Run one lm-eval task via simple_evaluate() with the custom
-    `llama-server` model, write the full results to a JSON file, and return
-    (results_dict, json_path)."""
-    from lm_eval import evaluator
-
-    from . import llama_server_lm  # noqa: F401  (registers "llama-server")
-
-    model_args = {
-        "base_url": root_url,
-        "model": model_id,
-        "num_threads": concurrency,
-    }
-    results = evaluator.simple_evaluate(
-        model="llama-server",
-        model_args=model_args,
-        tasks=[task],
-        num_fewshot=fewshot,
-        limit=limit,
-        log_samples=False,
-    )
-    if results is None:
-        raise RuntimeError("simple_evaluate returned no results")
-
-    out_dir = Path(output_dir) / "lm-eval"
-    out_dir.mkdir(parents=True, exist_ok=True)
-    stamp = time.strftime("%Y%m%d_%H%M%S")
-    json_path = out_dir / f"{task}_{stamp}.json"
-    with open(json_path, "w", encoding="utf-8") as f:
-        json.dump(results, f, indent=2, default=str)
-    return results, json_path
-
 
 def lm_eval_scores(results, task):
     """Flatten results['results'][task] into (metric, score) pairs."""
@@ -312,87 +265,59 @@ def run_suite(
     bfcl_max_tokens: int = 8192,
     no_fc_model: bool = False,
     bfcl_subsets: list[str] | None = None,
-    fewshot: dict | None = None,
     http_logs: bool = False,
 ) -> dict:
-    """Run the benchmark suite against a running router server.
+    """Run the generation benchmark suite against a running router server.
 
-    All model references use the real router model ids (not "target"/"judge").
-    ``alias`` is the human-readable model name used for the results
-    subdirectory (default: ./results/<alias>) and in the unified report;
-    it defaults to ``model_id``. Returns a dict with per-dataset status
-    and scores.
+    Only EvalScope (generation) tasks can be run here — the lm-eval
+    loglikelihood tasks run locally on the GGUF via gguf_lm.py (driven by
+    the CLI). All model references use the real router model ids (not
+    "target"/"judge"). ``alias`` is the human-readable model name used for
+    the results subdirectory (default: ./results/<alias>) and in the
+    unified report; it defaults to ``model_id``. Returns a dict with
+    per-dataset status and scores.
     """
     if not http_logs:
         quiet_http_loggers()
     ignore_errors = not fail_on_error
-    root_url = base_url.rstrip("/").removesuffix("/v1")
     if alias is None:
         alias = model_id
     if datasets is None:
-        datasets = list(DEFAULT_DATASETS)
+        datasets = list(EVALSCOPE_TASKS)
+    datasets = [d for d in datasets if d in EVALSCOPE_TASKS]
     if output_dir is None:
         output_dir = DEFAULT_OUTPUT_DIR / alias
     output_dir = Path(output_dir)
     if bfcl_subsets is None:
         bfcl_subsets = list(DEFAULT_BFCL_SUBSETS)
-    fewshot_map = dict(DEFAULT_FEWSHOT)
-    if fewshot:
-        fewshot_map.update(fewshot)
 
-    lm_tasks = [d for d in datasets if d in LM_EVAL_TASKS]
-    es_tasks = [d for d in datasets if d in EVALSCOPE_TASKS]
-
-    needed = [model_id] + ([judge_model_id] if "mt_bench" in es_tasks else [])
+    needed = [model_id] + ([judge_model_id] if "mt_bench" in datasets else [])
     check_server(base_url, api_key, needed)
 
-    if es_tasks:
-        from evalscope import run_task  # noqa: F401
-        if not http_logs:
-            quiet_http_loggers()
-    supported = taskconfig_supported_fields() if es_tasks else None
+    from evalscope import run_task  # noqa: F401
+    if not http_logs:
+        quiet_http_loggers()
+    supported = taskconfig_supported_fields()
 
     print(f"Running {len(datasets)} benchmark(s) on model '{model_id}' "
           f"with concurrency {concurrency}")
-    if lm_tasks:
-        print(f"lm-eval tasks (loglikelihood): {', '.join(lm_tasks)}")
-        print(f"Few-shot: {fewshot_map}")
-    if es_tasks:
-        print(f"EvalScope tasks (generation): {', '.join(es_tasks)}")
+    print(f"EvalScope tasks (generation): {', '.join(datasets)}")
     print(f"Output dir: {output_dir}\n")
 
     results = {}
-    lm_scores = {}
-    lm_json_paths = {}
     es_scores = {}
     for ds in datasets:
         print(f"=== {ds} ===")
         t0 = time.time()
         try:
-            if ds in LM_EVAL_TASKS:
-                if limit is not None:
-                    task_limit = limit
-                elif ds == "hellaswag":
-                    task_limit = HELLASWAG_LIMIT
-                else:
-                    task_limit = None
-                res, json_path = run_lm_eval_task(
-                    ds, model_id, concurrency, fewshot_map[ds], task_limit,
-                    root_url, output_dir,
-                )
-                results[ds] = f"ok ({time.time() - t0:.0f}s)"
-                lm_scores[ds] = lm_eval_scores(res, ds)
-                lm_json_paths[ds] = str(json_path)
-                print(f"  results JSON: {json_path}")
-            else:
-                ret = run_evalscope_task(
-                    ds, model_id, judge_model_id, base_url, api_key,
-                    concurrency, output_dir, limit, use_cache,
-                    ignore_errors, max_tokens, bfcl_max_tokens,
-                    no_fc_model, bfcl_subsets, supported,
-                )
-                results[ds] = f"ok ({time.time() - t0:.0f}s)"
-                es_scores.update(extract_scores(ret))
+            ret = run_evalscope_task(
+                ds, model_id, judge_model_id, base_url, api_key,
+                concurrency, output_dir, limit, use_cache,
+                ignore_errors, max_tokens, bfcl_max_tokens,
+                no_fc_model, bfcl_subsets, supported,
+            )
+            results[ds] = f"ok ({time.time() - t0:.0f}s)"
+            es_scores.update(extract_scores(ret))
         except Exception as e:  # noqa: BLE001
             results[ds] = f"FAILED ({time.time() - t0:.0f}s): {e}"
             print(f"[!] {ds} failed: {e}", file=sys.stderr)
@@ -400,22 +325,13 @@ def run_suite(
     print("\n================ summary ================")
     for ds, status in results.items():
         print(f"  {ds:<18} {status}")
-    if lm_scores:
-        print("\n================ lm-eval scores (loglikelihood) ================")
-        print(f"  {'task':<18} {'metric':<28} score")
-        for ds in lm_tasks:
-            for name, score in lm_scores.get(ds, []):
-                print(f"  {ds:<18} {name:<28} {score:.4f}")
-        print("\n  Full results (config, metrics, metadata) written to:")
-        for ds, path in lm_json_paths.items():
-            print(f"    {ds:<18} {path}")
     if es_scores:
         print("\n================ EvalScope scores (generation protocol) ================")
         print(f"  {'dataset':<18} {'metric':<28} score")
-        for ds in es_tasks:
+        for ds in datasets:
             for name, score, num in es_scores.get(ds, {}).get("metrics", []):
                 print(f"  {ds:<18} {name:<28} {score:.4f}")
-        known = set(es_tasks)
+        known = set(datasets)
         for bench, data in es_scores.items():
             if bench not in known:
                 for name, score, num in data.get("metrics", []):
@@ -437,8 +353,8 @@ def run_suite(
             for bench, name, adj, succeeded, errored, requested in adjusted:
                 print(f"  {bench:<18} {name:<28} {adj:.4f}"
                       f"  ({errored} errored of {requested}, {succeeded} ok)")
-    print(f"\nReports: lm-eval JSONs under '{output_dir}/lm-eval/'; EvalScope "
-          f"writes one timestamped folder per dataset under '{output_dir}/'")
+    print(f"\nReports: EvalScope writes one timestamped folder per dataset "
+          f"under '{output_dir}/'")
 
     report_path = None
     try:
@@ -451,7 +367,6 @@ def run_suite(
 
     return {
         "results": results,
-        "lm_scores": lm_scores,
         "es_scores": es_scores,
         "output_dir": str(output_dir),
         "alias": alias,
@@ -465,7 +380,10 @@ def run_suite(
 
 def parse_args(argv=None):
     p = argparse.ArgumentParser(
-        description="Run the benchmark suite against a llama.cpp router server.",
+        description="Run the generation benchmark suite (EvalScope tasks) "
+                    "against a llama.cpp router server. The lm-eval "
+                    "loglikelihood tasks run locally on the GGUF via "
+                    "'llm-eval-harness run/eval' instead.",
         formatter_class=argparse.ArgumentDefaultsHelpFormatter,
     )
     p.add_argument("--host", default="127.0.0.1")
@@ -478,8 +396,8 @@ def parse_args(argv=None):
     p.add_argument("--api-key", default="EMPTY")
     p.add_argument("--concurrency", "--eval-batch-size", dest="concurrency",
                    type=int, default=4)
-    p.add_argument("--datasets", nargs="+", choices=ALL_DATASETS,
-                   default=DEFAULT_DATASETS)
+    p.add_argument("--datasets", nargs="+", choices=EVALSCOPE_TASKS,
+                   default=list(EVALSCOPE_TASKS))
     p.add_argument("--limit", type=int, default=None)
     p.add_argument("--output-dir", default=None,
                    help="Default: ./results/<alias derived from --model-id>")
@@ -489,7 +407,6 @@ def parse_args(argv=None):
     p.add_argument("--bfcl-max-tokens", type=int, default=8192)
     p.add_argument("--no-fc-model", action="store_true")
     p.add_argument("--bfcl-subsets", nargs="+", default=DEFAULT_BFCL_SUBSETS)
-    p.add_argument("--fewshot", default="{}")
     p.add_argument("--http-logs", action="store_true")
     return p.parse_args(argv)
 
@@ -514,7 +431,6 @@ def main(argv=None):
         bfcl_max_tokens=args.bfcl_max_tokens,
         no_fc_model=args.no_fc_model,
         bfcl_subsets=args.bfcl_subsets,
-        fewshot=json.loads(args.fewshot),
         http_logs=args.http_logs,
     )
 
