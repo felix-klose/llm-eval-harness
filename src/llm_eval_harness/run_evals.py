@@ -57,6 +57,11 @@ DEFAULT_DATASETS = list(ALL_DATASETS)
 DEFAULT_FEWSHOT = {task: 0 for task in LM_EVAL_TASKS}
 DEFAULT_FEWSHOT["gsm8k"] = 5
 
+# Default sample cap for hellaswag (the full validation set is ~10k
+# samples). Used only when no --limit is given; an explicit --limit
+# still takes precedence.
+HELLASWAG_LIMIT = 1000
+
 # BFCL v3 subsets: all 17, including multi_turn_long_context (its prompts are
 # deliberately huge; it needs a large ctx-per-slot on the server).
 BFCL_ALL_SUBSETS = [
@@ -347,8 +352,14 @@ def run_suite(
         t0 = time.time()
         try:
             if ds in LM_EVAL_TASKS:
+                if limit is not None:
+                    task_limit = limit
+                elif ds == "hellaswag":
+                    task_limit = HELLASWAG_LIMIT
+                else:
+                    task_limit = None
                 res, json_path = run_lm_eval_task(
-                    ds, model_id, concurrency, fewshot_map[ds], limit,
+                    ds, model_id, concurrency, fewshot_map[ds], task_limit,
                     root_url, output_dir,
                 )
                 results[ds] = f"ok ({time.time() - t0:.0f}s)"
