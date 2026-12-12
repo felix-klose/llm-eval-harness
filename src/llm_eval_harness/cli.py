@@ -46,7 +46,6 @@ from .run_evals import (
     DEFAULT_BFCL_SUBSETS,
     DEFAULT_DATASETS,
     DEFAULT_FEWSHOT,
-    DEFAULT_GSM8K_FEWSHOT,
     run_suite,
     split_datasets,
 )
@@ -116,9 +115,6 @@ def _add_eval_args(p: argparse.ArgumentParser) -> None:
                    help="EvalScope only: BFCL v3 subsets to run")
     p.add_argument("--fewshot", default="{}",
                    help="JSON dict of lm-eval task -> num_fewshot overrides")
-    p.add_argument("--gsm8k-fewshot", type=int, default=DEFAULT_GSM8K_FEWSHOT,
-                   help="EvalScope only: few-shot count for gsm8k "
-                        "(overrides its built-in 4-shot default)")
     p.add_argument("--http-logs", action="store_true",
                    help="Keep per-request httpx INFO logs")
     p.add_argument("--log-likelihood-batch-size", default="auto",
@@ -381,7 +377,6 @@ def cmd_run(args) -> int:
                 no_fc_model=args.no_fc_model,
                 bfcl_subsets=args.bfcl_subsets,
                 http_logs=args.http_logs,
-                gsm8k_fewshot=args.gsm8k_fewshot,
             )
         finally:
             print("\n== Stopping server ==")
@@ -498,7 +493,6 @@ def cmd_eval(args) -> int:
             no_fc_model=args.no_fc_model,
             bfcl_subsets=args.bfcl_subsets,
             http_logs=args.http_logs,
-            gsm8k_fewshot=args.gsm8k_fewshot,
         )
     else:
         _write_report(output_dir, args.model_id, alias)
