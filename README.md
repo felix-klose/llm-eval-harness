@@ -31,6 +31,11 @@ Notes:
 
 - `mmlu` replaces the former EvalScope `mmlu_redux` task (lm-eval has no
   `mmlu_redux` loglikelihood task); `truthfulqa_mc2` replaces `truthful_qa`.
+- `gsm8k` runs **5-shot** CoT (the lm-eval protocol), overriding EvalScope's
+  built-in 4-shot default; tune with `--gsm8k-fewshot`.
+- The lm-eval tasks use the standard lm-eval few-shot counts: `mmlu` 5,
+  `arc_challenge` 25, `hellaswag` 10, `winogrande` 5, `truthfulqa_mc2` 0;
+  override per task with `--fewshot '{"mmlu": 0}'`.
 - `bfcl_v3` runs 16 of the 17 subsets: the `multi_turn_long_context`
   long-context benchmark is **excluded** (its deliberately huge prompts need
   a large ctx-per-slot on the server). Pass it explicitly via

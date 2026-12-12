@@ -55,6 +55,11 @@ LM_EVAL_TASKS = [
 # goes through the API like the other generation benchmarks.
 EVALSCOPE_TASKS = ["gsm8k", "ifeval", "mt_bench", "bfcl_v3"]
 
+# GSM8K few-shot count for the EvalScope run. EvalScope's gsm8k adapter
+# defaults to 4-shot; we override it to 5-shot (the lm-eval protocol) via
+# dataset_args, which EvalScope applies to the benchmark metadata.
+DEFAULT_GSM8K_FEWSHOT = 5
+
 ALL_DATASETS = LM_EVAL_TASKS + EVALSCOPE_TASKS
 
 # Default suite: all tasks from both engines.
@@ -76,10 +81,16 @@ def split_datasets(datasets):
     es_tasks = [d for d in datasets if d in EVALSCOPE_TASKS]
     return lm_tasks, es_tasks
 
-# Few-shot counts for the lm-eval tasks: everything is zero-shot.
-# (gsm8k runs through EvalScope now, which applies its own few-shot CoT
-# prompt.)
-DEFAULT_FEWSHOT = {task: 0 for task in LM_EVAL_TASKS}
+# Few-shot counts for the lm-eval tasks, matching the standard lm-eval
+# protocols (truthfulqa_mc2 stays zero-shot). gsm8k runs through EvalScope
+# now; its few-shot count is controlled separately via DEFAULT_GSM8K_FEWSHOT.
+DEFAULT_FEWSHOT = {
+    "mmlu": 5,
+    "arc_challenge": 25,
+    "hellaswag": 10,
+    "winogrande": 5,
+    "truthfulqa_mc2": 0,
+}
 
 # BFCL v3 subsets: all except multi_turn_long_context, which is excluded
 # (its prompts are deliberately huge and need a large ctx-per-slot on the
@@ -137,7 +148,13 @@ def lm_eval_scores(results, task):
 # EvalScope engine (generation tasks)
 # ---------------------------------------------------------------------------
 
-def build_dataset_args(ds, is_fc_model, bfcl_subsets=None):
+def build_dataset_args(ds, is_fc_model, bfcl_subsets=None,
+                       gsm8k_fewshot=DEFAULT_GSM8K_FEWSHOT):
+    if ds == "gsm8k":
+        # EvalScope applies dataset_args onto the benchmark metadata;
+        # few_shot_num is not a protected field, so this overrides the
+        # adapter's built-in 4-shot default.
+        return {"few_shot_num": gsm8k_fewshot}
     if ds == "bfcl_v3":
         out = {"extra_params": {"is_fc_model": is_fc_model}}
         if bfcl_subsets and bfcl_subsets != ["all"]:
@@ -221,7 +238,8 @@ def run_evalscope_task(ds, model_id, judge_model_id, base_url, api_key,
                        concurrency, output_dir, limit, use_cache,
                        ignore_errors, max_tokens, bfcl_max_tokens,
                        no_fc_model, bfcl_subsets, supported,
-                       judge=None, rerun_review=False):
+                       judge=None, rerun_review=False,
+                       gsm8k_fewshot=DEFAULT_GSM8K_FEWSHOT):
     """Run one EvalScope task; returns the raw run_task result.
 
     ``judge`` overrides the mt_bench judge config (default: the real judge
@@ -240,7 +258,8 @@ def run_evalscope_task(ds, model_id, judge_model_id, base_url, api_key,
         "api_key": api_key,
         "eval_type": "openai_api",
         "datasets": [ds],
-        "dataset_args": {ds: build_dataset_args(ds, is_fc_model, bfcl_subsets)},
+        "dataset_args": {ds: build_dataset_args(ds, is_fc_model, bfcl_subsets,
+                                               gsm8k_fewshot)},
         "generation_config": build_generation_config(ds, max_tokens, bfcl_max_tokens),
         "eval_batch_size": concurrency,
         "work_dir": str(output_dir),
@@ -287,7 +306,8 @@ def _run_dir_stamps(output_dir: Path) -> set:
 def run_mt_bench_two_pass(model_id, judge_model_id, base_url, api_key,
                           target_concurrency, judge_concurrency, output_dir,
                           limit, use_cache, ignore_errors, max_tokens,
-                          bfcl_max_tokens, no_fc_model, bfcl_subsets, supported):
+                          bfcl_max_tokens, no_fc_model, bfcl_subsets, supported,
+                          gsm8k_fewshot=DEFAULT_GSM8K_FEWSHOT):
     """Run mt_bench in two passes so the router never swaps models mid-run.
 
     Pass 1 generates both answer turns with the target model only: the judge
@@ -313,7 +333,7 @@ def run_mt_bench_two_pass(model_id, judge_model_id, base_url, api_key,
         target_concurrency, output_dir, limit, use_cache,
         True,  # ignore_errors: mock verdicts never parse; keep generating
         max_tokens, bfcl_max_tokens, no_fc_model, bfcl_subsets, supported,
-        judge=MOCK_JUDGE_CONFIG,
+        judge=MOCK_JUDGE_CONFIG, gsm8k_fewshot=gsm8k_fewshot,
     )
     # Locate pass 1's run dir: with use_cache set, EvalScope pins work_dir to
     # it (no new timestamp); otherwise it appends a fresh <stamp> to work_dir.
@@ -332,7 +352,7 @@ def run_mt_bench_two_pass(model_id, judge_model_id, base_url, api_key,
         "mt_bench", model_id, judge_model_id, base_url, api_key,
         judge_concurrency, output_dir, limit, str(pass1_dir),
         ignore_errors, max_tokens, bfcl_max_tokens, no_fc_model,
-        bfcl_subsets, supported, rerun_review=True,
+        bfcl_subsets, supported, rerun_review=True, gsm8k_fewshot=gsm8k_fewshot,
     )
     return ret1, ret2
 
@@ -360,6 +380,7 @@ def run_suite(
     no_fc_model: bool = False,
     bfcl_subsets: list[str] | None = None,
     http_logs: bool = False,
+    gsm8k_fewshot: int = DEFAULT_GSM8K_FEWSHOT,
 ) -> dict:
     """Run the generation benchmark suite against a running router server.
 
@@ -371,7 +392,9 @@ def run_suite(
     unified report; it defaults to ``model_id``. ``concurrency`` is the
     EvalScope concurrency for regular tasks (target model slots);
     ``judge_concurrency`` is used for the mt_bench judging pass (judge
-    model slots; defaults to ``concurrency``). mt_bench runs in two passes
+    model slots; defaults to ``concurrency``). ``gsm8k_fewshot`` overrides
+    EvalScope's built-in 4-shot gsm8k prompt with the given few-shot count
+    (default 5, the lm-eval protocol). mt_bench runs in two passes
     (predictions, then judging from cache — see run_mt_bench_two_pass).
     Returns a dict with per-dataset status and scores.
     """
@@ -416,6 +439,7 @@ def run_suite(
                     concurrency, judge_concurrency, output_dir, limit,
                     use_cache, ignore_errors, max_tokens, bfcl_max_tokens,
                     no_fc_model, bfcl_subsets, supported,
+                    gsm8k_fewshot=gsm8k_fewshot,
                 )
             else:
                 ret = run_evalscope_task(
@@ -423,6 +447,7 @@ def run_suite(
                     concurrency, output_dir, limit, use_cache,
                     ignore_errors, max_tokens, bfcl_max_tokens,
                     no_fc_model, bfcl_subsets, supported,
+                    gsm8k_fewshot=gsm8k_fewshot,
                 )
             results[ds] = f"ok ({time.time() - t0:.0f}s)"
             es_scores.update(extract_scores(ret))
@@ -520,6 +545,9 @@ def parse_args(argv=None):
     p.add_argument("--bfcl-max-tokens", type=int, default=8192)
     p.add_argument("--no-fc-model", action="store_true")
     p.add_argument("--bfcl-subsets", nargs="+", default=DEFAULT_BFCL_SUBSETS)
+    p.add_argument("--gsm8k-fewshot", type=int, default=DEFAULT_GSM8K_FEWSHOT,
+                   help="Few-shot count for the gsm8k EvalScope task "
+                        "(overrides its built-in 4-shot default)")
     p.add_argument("--http-logs", action="store_true")
     return p.parse_args(argv)
 
@@ -546,6 +574,7 @@ def main(argv=None):
         no_fc_model=args.no_fc_model,
         bfcl_subsets=args.bfcl_subsets,
         http_logs=args.http_logs,
+        gsm8k_fewshot=args.gsm8k_fewshot,
     )
 
 
