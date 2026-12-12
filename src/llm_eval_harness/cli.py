@@ -83,7 +83,7 @@ def _add_server_args(p: argparse.ArgumentParser) -> None:
     p.add_argument("--models-max", type=int, default=None,
                    help="Max models resident in VRAM (default 1)")
     p.add_argument("--memory-margin", type=int, default=None,
-                   help="MiB kept free per device (default 1024)")
+                   help="MiB kept free per device (default 512)")
     p.add_argument("--ngl", type=int, default=None,
                    help="GPU layers to offload (default 999)")
     p.add_argument("--target-batch-size", type=int, default=None,
@@ -161,6 +161,10 @@ def build_parser() -> argparse.ArgumentParser:
     eval_p.add_argument("--target-slots", type=int, default=4,
                         help="Slots the server runs the target model with; "
                              "used as the eval concurrency (default 4)")
+    eval_p.add_argument("--judge-slots", type=int, default=2,
+                        help="Slots the server runs the judge model with; "
+                             "used as the eval concurrency for the mt_bench "
+                             "judging pass (default 2)")
     eval_p.add_argument("--output-dir", default=None,
                         help="Default: ./results/<alias derived from --model-id>")
     eval_p.add_argument("--target-gguf", default=None,
@@ -361,6 +365,7 @@ def cmd_run(args) -> int:
                 base_url=cfg.base_url,
                 api_key=cfg.api_key or "EMPTY",
                 concurrency=cfg.target.slots,
+                judge_concurrency=cfg.judge.slots,
                 datasets=server_tasks,
                 limit=args.limit,
                 output_dir=output_dir,
@@ -476,6 +481,7 @@ def cmd_eval(args) -> int:
             base_url=base_url,
             api_key=args.api_key,
             concurrency=args.target_slots,
+            judge_concurrency=args.judge_slots,
             datasets=es_tasks,
             limit=args.limit,
             output_dir=output_dir,

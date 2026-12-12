@@ -9,13 +9,14 @@ description = "Benchmark harness for a llama.cpp router server: lm-eval-harness 
 readme = "README.md"
 requires-python = ">=3.11"
 dependencies = [
-    "lm_eval>=0.4.13",
+    "lm_eval[hf]>=0.4.13",
     "evalscope[bfcl,ifeval]",
     "bfcl-eval==2026.3.23",
     "soundfile",
     "requests",
     "tqdm",
-    "accelerate"
+    "accelerate",
+    "gguf"
 ]
 
 [project.scripts]

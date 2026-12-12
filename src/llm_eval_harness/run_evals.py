@@ -13,8 +13,12 @@ Two engines are used, chosen per task:
     the server is started — there is no server-based lm-eval path.
 
   * EvalScope (generation-based protocols, via the server API):
-        gsm8k, ifeval, mt_bench (judged by the judge model on the same
-        server), bfcl_v3 (function calling; needs the evalscope[bfcl] extra)
+        gsm8k, ifeval, mt_bench, bfcl_v3 (function calling; needs the
+        evalscope[bfcl] extra). mt_bench runs in two passes (see
+        run_mt_bench_two_pass): predictions from the target model with a
+        mock judge, then judging by the judge model on the same server
+        with the predictions reused from cache — so the router never has
+        to swap between the target and judge model within one run.
 
 Important: the lm-eval tasks report loglikelihood metrics (acc_norm, mc2,
 ...) that ARE comparable to published leaderboard values. The EvalScope tasks
@@ -30,6 +34,7 @@ import argparse
 import dataclasses
 import json
 import logging
+import re
 import sys
 import time
 import urllib.request
@@ -54,6 +59,15 @@ ALL_DATASETS = LM_EVAL_TASKS + EVALSCOPE_TASKS
 
 # Default suite: all tasks from both engines.
 DEFAULT_DATASETS = list(ALL_DATASETS)
+
+# Judge config for the mt_bench prediction pass: evalscope's mock model
+# answers judge requests locally (no server load). Its output never parses
+# as a verdict, which pass 1 tolerates via ignore_errors — the pass only
+# exists to generate the answers.
+MOCK_JUDGE_CONFIG = {
+    "strategy": "llm",
+    "models": [{"model_id": "mockllm", "eval_type": "mock_llm"}],
+}
 
 
 def split_datasets(datasets):
@@ -205,8 +219,16 @@ def taskconfig_supported_fields():
 def run_evalscope_task(ds, model_id, judge_model_id, base_url, api_key,
                        concurrency, output_dir, limit, use_cache,
                        ignore_errors, max_tokens, bfcl_max_tokens,
-                       no_fc_model, bfcl_subsets, supported):
-    """Run one EvalScope task; returns the raw run_task result."""
+                       no_fc_model, bfcl_subsets, supported,
+                       judge=None, rerun_review=False):
+    """Run one EvalScope task; returns the raw run_task result.
+
+    ``judge`` overrides the mt_bench judge config (default: the real judge
+    model on the router). ``rerun_review`` is passed through to EvalScope;
+    combined with ``use_cache`` it reuses cached predictions while forcing
+    the review/scoring to re-run (needed when the judge config changed
+    between passes).
+    """
     from evalscope import run_task
     from evalscope.config import TaskConfig
 
@@ -227,21 +249,91 @@ def run_evalscope_task(ds, model_id, judge_model_id, base_url, api_key,
         desired["limit"] = limit
     if use_cache:
         desired["use_cache"] = use_cache
+    if rerun_review:
+        desired["rerun_review"] = True
     if ds == "mt_bench":
-        desired["judge"] = {
-            "strategy": "llm",
-            "models": [{
-                "model_id": judge_model_id,
-                "api_url": base_url,
-                "api_key": api_key,
-            }],
-        }
+        if judge is None:
+            judge = {
+                "strategy": "llm",
+                "models": [{
+                    "model_id": judge_model_id,
+                    "api_url": base_url,
+                    "api_key": api_key,
+                }],
+            }
+        desired["judge"] = judge
     if supported is not None:
         dropped = [k for k in desired if k not in supported]
         if dropped:
             print(f"  (TaskConfig ignores unsupported keys: {', '.join(dropped)})")
         desired = {k: v for k, v in desired.items() if k in supported}
     return run_task(task_cfg=TaskConfig(**desired))
+
+
+# Timestamped EvalScope run dirs: <YYYYMMDD_HHMMSS>/ (the same pattern
+# report.py scans under the per-model results dir).
+_ES_RUN_STAMP_RE = re.compile(r"\d{8}_\d{6}")
+
+
+def _run_dir_stamps(output_dir: Path) -> set:
+    """Names of the timestamped EvalScope run dirs inside output_dir."""
+    if not output_dir.is_dir():
+        return set()
+    return {p.name for p in output_dir.iterdir()
+            if p.is_dir() and _ES_RUN_STAMP_RE.fullmatch(p.name)}
+
+
+def run_mt_bench_two_pass(model_id, judge_model_id, base_url, api_key,
+                          target_concurrency, judge_concurrency, output_dir,
+                          limit, use_cache, ignore_errors, max_tokens,
+                          bfcl_max_tokens, no_fc_model, bfcl_subsets, supported):
+    """Run mt_bench in two passes so the router never swaps models mid-run.
+
+    Pass 1 generates both answer turns with the target model only: the judge
+    is evalscope's mock model (local, zero server load) and ignore_errors is
+    forced on, so every answer is generated even though mock verdicts never
+    parse. Concurrency = target model server slots.
+
+    Pass 2 re-runs the task with the real judge model, ``use_cache`` pointing
+    at pass 1's output dir and ``rerun_review`` set, so the cached
+    predictions are reused and only the judging runs (the judge config is
+    part of EvalScope's cache identity, hence rerun_review). Concurrency =
+    judge model server slots. Pass 2 writes its report into pass 1's run dir,
+    so the unified report picks up the judged scores.
+
+    Returns (pass1_result, pass2_result); pass 2 carries the real scores.
+    """
+    output_dir = Path(output_dir)
+    before = _run_dir_stamps(output_dir)
+    print(f"  pass 1/2: generate answers with '{model_id}' "
+          f"(mock judge, concurrency {target_concurrency})")
+    ret1 = run_evalscope_task(
+        "mt_bench", model_id, judge_model_id, base_url, api_key,
+        target_concurrency, output_dir, limit, use_cache,
+        True,  # ignore_errors: mock verdicts never parse; keep generating
+        max_tokens, bfcl_max_tokens, no_fc_model, bfcl_subsets, supported,
+        judge=MOCK_JUDGE_CONFIG,
+    )
+    # Locate pass 1's run dir: with use_cache set, EvalScope pins work_dir to
+    # it (no new timestamp); otherwise it appends a fresh <stamp> to work_dir.
+    new = _run_dir_stamps(output_dir) - before
+    if new:
+        pass1_dir = output_dir / max(new)
+    elif use_cache:
+        pass1_dir = Path(use_cache)
+    else:
+        remaining = _run_dir_stamps(output_dir)
+        pass1_dir = output_dir / max(remaining) if remaining else output_dir
+    print(f"  pass 2/2: judge with '{judge_model_id}' "
+          f"(concurrency {judge_concurrency}, reusing predictions from "
+          f"{pass1_dir.name})")
+    ret2 = run_evalscope_task(
+        "mt_bench", model_id, judge_model_id, base_url, api_key,
+        judge_concurrency, output_dir, limit, str(pass1_dir),
+        ignore_errors, max_tokens, bfcl_max_tokens, no_fc_model,
+        bfcl_subsets, supported, rerun_review=True,
+    )
+    return ret1, ret2
 
 
 # ---------------------------------------------------------------------------
@@ -255,6 +347,7 @@ def run_suite(
     base_url: str,
     api_key: str = "EMPTY",
     concurrency: int = 4,
+    judge_concurrency: int | None = None,
     datasets: list[str] | None = None,
     limit: int | None = None,
     output_dir: str | Path | None = None,
@@ -274,12 +367,18 @@ def run_suite(
     the CLI). All model references use the real router model ids (not
     "target"/"judge"). ``alias`` is the human-readable model name used for
     the results subdirectory (default: ./results/<alias>) and in the
-    unified report; it defaults to ``model_id``. Returns a dict with
-    per-dataset status and scores.
+    unified report; it defaults to ``model_id``. ``concurrency`` is the
+    EvalScope concurrency for regular tasks (target model slots);
+    ``judge_concurrency`` is used for the mt_bench judging pass (judge
+    model slots; defaults to ``concurrency``). mt_bench runs in two passes
+    (predictions, then judging from cache — see run_mt_bench_two_pass).
+    Returns a dict with per-dataset status and scores.
     """
     if not http_logs:
         quiet_http_loggers()
     ignore_errors = not fail_on_error
+    if judge_concurrency is None:
+        judge_concurrency = concurrency
     if alias is None:
         alias = model_id
     if datasets is None:
@@ -310,12 +409,20 @@ def run_suite(
         print(f"=== {ds} ===")
         t0 = time.time()
         try:
-            ret = run_evalscope_task(
-                ds, model_id, judge_model_id, base_url, api_key,
-                concurrency, output_dir, limit, use_cache,
-                ignore_errors, max_tokens, bfcl_max_tokens,
-                no_fc_model, bfcl_subsets, supported,
-            )
+            if ds == "mt_bench":
+                _, ret = run_mt_bench_two_pass(
+                    model_id, judge_model_id, base_url, api_key,
+                    concurrency, judge_concurrency, output_dir, limit,
+                    use_cache, ignore_errors, max_tokens, bfcl_max_tokens,
+                    no_fc_model, bfcl_subsets, supported,
+                )
+            else:
+                ret = run_evalscope_task(
+                    ds, model_id, judge_model_id, base_url, api_key,
+                    concurrency, output_dir, limit, use_cache,
+                    ignore_errors, max_tokens, bfcl_max_tokens,
+                    no_fc_model, bfcl_subsets, supported,
+                )
             results[ds] = f"ok ({time.time() - t0:.0f}s)"
             es_scores.update(extract_scores(ret))
         except Exception as e:  # noqa: BLE001
@@ -396,7 +503,11 @@ def parse_args(argv=None):
     p.add_argument("--api-key", default="EMPTY")
     p.add_argument("--target-slots", type=int, default=4,
                    help="Slots the server runs the target model with; "
-                        "used as the eval concurrency")
+                        "used as the eval concurrency (default 4)")
+    p.add_argument("--judge-slots", type=int, default=2,
+                   help="Slots the server runs the judge model with; used "
+                        "as the eval concurrency for the mt_bench judging "
+                        "pass (default 2)")
     p.add_argument("--datasets", nargs="+", choices=EVALSCOPE_TASKS,
                    default=list(EVALSCOPE_TASKS))
     p.add_argument("--limit", type=int, default=None)
@@ -422,6 +533,7 @@ def main(argv=None):
         base_url=base_url,
         api_key=args.api_key,
         concurrency=args.target_slots,
+        judge_concurrency=args.judge_slots,
         datasets=args.datasets,
         limit=args.limit,
         output_dir=args.output_dir,

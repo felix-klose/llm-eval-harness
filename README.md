@@ -91,8 +91,13 @@ a model when `--target-slots`/`--target-batch-size` or
 `--judge-slots`/`--judge-batch-size` is passed; see `find-slots` below), (3)
 `llama-server` in router mode, (4) the EvalScope generation tasks (gsm8k,
 ifeval, mt_bench, bfcl_v3) with concurrency = target slots, (5) server
-shutdown. If no server-based tasks are selected, the server is not started
-at all. Results land in `./results/<alias>/` (see below).
+shutdown. mt_bench runs as two passes so the router never swaps between the
+target and judge model within a single run: first the answer generation
+with the target model (concurrency = target slots, judged by EvalScope's
+mock model so nothing is scored yet), then the judging pass with the judge
+model (concurrency = judge slots) reusing the cached predictions via
+`use_cache`. If no server-based tasks are selected, the server is not
+started at all. Results land in `./results/<alias>/` (see below).
 
 ### Serve and eval separately
 
