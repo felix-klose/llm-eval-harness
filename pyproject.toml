@@ -19,6 +19,9 @@ dependencies = [
     "gguf"
 ]
 
+[project.optional-dependencies]
+qwen = ["causal_conv1d", "flash-linear-attention"]
+
 [project.scripts]
 llm-eval-harness = "llm_eval_harness.cli:main"
 run-evals = "llm_eval_harness.run_evals:main"

@@ -20,8 +20,12 @@ PROJECT_ROOT = Path(__file__).resolve().parents[2]
 # Default judge model (MT-Bench judge): Atla Selene 1 Mini 8B, Q4_K_M.
 DEFAULT_JUDGE_SPEC = "AtlaAI/Selene-1-Mini-Llama-3.1-8B-Q4_K_M-GGUF:selene-1-mini-llama-3.1-8b-q4_k_m.gguf"
 
-# Environment variable that overrides the llama-server binary lookup.
-# When set, it wins over the auto-detected `llama-server` on PATH.
+# Environment variables that override the llama binary lookup.
+# LLAMA_BIN points at the unified `llama` executable (run as `llama serve`);
+# LLAMA_SERVER_BIN is the legacy alias, kept for backward compatibility.
+# When set, they win over the auto-detected binary (~/.llama-app/llama,
+# then `llama` / `llama-server` on PATH).
+LLAMA_BIN_ENV = "LLAMA_BIN"
 LLAMA_SERVER_BIN_ENV = "LLAMA_SERVER_BIN"
 
 
@@ -56,7 +60,7 @@ class HarnessConfig:
     host: str = "127.0.0.1"
     port: int = 8080
     api_key: str = ""
-    llama_server_bin: str | None = None  # None → auto-detect (env var, then PATH)
+    llama_server_bin: str | None = None  # None → auto-detect (env var, pre-built, PATH)
     models_max: int = 1
     # MiB kept free per device. 512 (not 1024): with a tight margin the
     # slot probe accepts more slots (e.g. 2 judge slots need 6750 MiB on a
@@ -104,8 +108,8 @@ class HarnessConfig:
         """Build a config, letting environment variables fill in defaults.
 
         Recognised env vars (all optional):
-            PORT, HOST, API_KEY, LLAMA_SERVER_BIN, MODELS_MAX,
-            MEMORY_MARGIN, NGL, TARGET_MODEL, JUDGE_MODEL,
+            PORT, HOST, API_KEY, LLAMA_BIN (alias: LLAMA_SERVER_BIN),
+            MODELS_MAX, MEMORY_MARGIN, NGL, TARGET_MODEL, JUDGE_MODEL,
             TARGET_SLOTS, JUDGE_SLOTS, TARGET_CTX_PER_SLOT,
             JUDGE_CTX_PER_SLOT, TARGET_BATCH_SIZE, JUDGE_BATCH_SIZE
         Explicit keyword arguments win over env vars.
@@ -162,7 +166,8 @@ class HarnessConfig:
             port=overrides.pop("port", env_int("PORT", 8080)),
             api_key=overrides.pop("api_key", env("API_KEY", "")),
             llama_server_bin=overrides.pop(
-                "llama_server_bin", env(LLAMA_SERVER_BIN_ENV, None)
+                "llama_server_bin",
+                env(LLAMA_BIN_ENV, None) or env(LLAMA_SERVER_BIN_ENV, None),
             ),
             models_max=overrides.pop("models_max", env_int("MODELS_MAX", 1)),
             memory_margin=overrides.pop(

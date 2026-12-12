@@ -1,10 +1,13 @@
-"""llama-server lifecycle: binary discovery, router-preset generation, and
+"""llama server lifecycle: binary discovery, router-preset generation, and
 subprocess management.
 
-Replaces the old start-server.sh. The server binary is resolved as:
-    1. LLAMA_SERVER_BIN env var (or --llama-server-bin CLI flag), if set
-    2. `llama-server` found on PATH
-The unified `llama` binary (with a `serve` subcommand) is also supported.
+Replaces the old start-server.sh. The server is the pre-built unified
+`llama` binary run as `llama serve`; the legacy standalone `llama-server`
+binary is still accepted as a fallback. The binary is resolved as:
+    1. LLAMA_BIN env var (or --llama-bin / --llama-server-bin CLI flag)
+    2. the pre-built install at ~/.llama-app/llama
+    3. `llama` found on PATH
+    4. `llama-server` found on PATH (legacy)
 """
 
 from __future__ import annotations
@@ -17,41 +20,76 @@ import sys
 import time
 from pathlib import Path
 
-from .config import LLAMA_SERVER_BIN_ENV, HarnessConfig
+from .config import LLAMA_BIN_ENV, LLAMA_SERVER_BIN_ENV, HarnessConfig
+
+# Well-known location of the pre-built unified `llama` executable.
+PREBUILT_LLAMA_CANDIDATES = (
+    Path.home() / ".llama-app" / "llama",
+    Path.home() / ".llama.app" / "llama",
+)
+
+
+def _executable(path: Path) -> str | None:
+    if path.is_file() and os.access(path, os.X_OK):
+        return str(path)
+    return None
 
 
 def find_llama_server_bin(config: HarnessConfig) -> str:
-    """Locate the llama-server executable.
+    """Locate the llama server executable.
 
-    Priority: config.llama_server_bin (from CLI/env) > PATH lookup of
-    'llama-server'. Raises SystemExit with a helpful message if not found.
+    Priority: config.llama_server_bin (from CLI/env) > pre-built
+    ~/.llama-app/llama > 'llama' on PATH > 'llama-server' on PATH.
+    Raises SystemExit with a helpful message if not found.
     """
     # 1. Explicit override (CLI flag or env var — both land in config).
     if config.llama_server_bin:
         p = Path(config.llama_server_bin)
-        if p.is_file() and os.access(p, os.X_OK):
-            return str(p)
-        # Maybe it's a bare command name on PATH.
-        found = shutil.which(config.llama_server_bin)
+        found = _executable(p)
+        if found is None:
+            # Maybe it's a bare command name on PATH.
+            found = shutil.which(config.llama_server_bin)
         if found:
             return found
-        print(f"ERROR: llama-server binary not found or not executable: "
+        print(f"ERROR: llama binary not found or not executable: "
               f"{config.llama_server_bin}", file=sys.stderr)
-        print(f"Set ${LLAMA_SERVER_BIN_ENV} or pass --llama-server-bin.", file=sys.stderr)
+        print(f"Set ${LLAMA_BIN_ENV} (or ${LLAMA_SERVER_BIN_ENV}) or pass "
+              f"--llama-bin.", file=sys.stderr)
         raise SystemExit(1)
 
-    # 2. Try 'llama-server' on PATH.
+    # 2. Pre-built unified binary in its well-known install location.
+    for candidate in PREBUILT_LLAMA_CANDIDATES:
+        found = _executable(candidate)
+        if found:
+            return found
+
+    # 3. `llama` on PATH (server via the `serve` subcommand).
+    found = shutil.which("llama")
+    if found:
+        return found
+
+    # 4. Legacy standalone `llama-server` on PATH.
     found = shutil.which("llama-server")
     if found:
         return found
 
-    print("ERROR: 'llama-server' not found on PATH.", file=sys.stderr)
-    print(f"Set ${LLAMA_SERVER_BIN_ENV}=/path/to/llama-server or pass "
-          f"--llama-server-bin.", file=sys.stderr)
-    print("Build llama.cpp from source: "
-          "https://github.com/ggml-org/llama.cpp/blob/master/docs/build.md",
+    print("ERROR: no llama binary found (looked for ~/.llama-app/llama, "
+          "'llama' and 'llama-server' on PATH).", file=sys.stderr)
+    print(f"Set ${LLAMA_BIN_ENV}=/path/to/llama or pass --llama-bin.",
+          file=sys.stderr)
+    print("Pre-built llama.cpp releases: "
+          "https://github.com/ggml-org/llama.cpp/releases",
           file=sys.stderr)
     raise SystemExit(1)
+
+
+def server_command(binary: str) -> list[str]:
+    """Base command for the server binary: the unified `llama` executable
+    serves via its `serve` subcommand; the legacy `llama-server` binary
+    serves directly."""
+    if os.path.basename(binary) == "llama":
+        return [binary, "serve"]
+    return [binary]
 
 
 def build_preset(
@@ -113,7 +151,9 @@ def start_server(
     wait: bool = True,
     ready_timeout: float = 120.0,
 ) -> subprocess.Popen:
-    """Start llama-server in router mode as a subprocess.
+    """Start the llama server (`llama serve` / `llama-server`) in router
+    mode as a subprocess, with model switching (--models-max,
+    --models-memory-margin) and per-model slots (`parallel` in the preset).
 
     If `wait` is True, blocks until the server answers /v1/models (or
     `ready_timeout` seconds elapse) and returns the Popen handle.
@@ -124,11 +164,7 @@ def start_server(
     )
     preset_file = write_preset(config, preset_content)
 
-    cmd = [binary]
-    # The official prebuilt package ships a unified `llama` binary whose
-    # server is the `serve` subcommand.
-    if os.path.basename(binary) == "llama":
-        cmd.append("serve")
+    cmd = server_command(binary)
     cmd += [
         "--models-preset", str(preset_file),
         "--host", config.host,
@@ -143,7 +179,7 @@ def start_server(
     # Server output goes to a log file — the user only sees eval progress.
     config.server_log_path.parent.mkdir(parents=True, exist_ok=True)
     log_file = open(config.server_log_path, "a", encoding="utf-8")
-    log_file.write(f"\n{'=' * 60}\nllm-eval-harness starting llama-server "
+    log_file.write(f"\n{'=' * 60}\nllm-eval-harness starting llama server "
                    f"at {time.strftime('%Y-%m-%d %H:%M:%S')}\n")
     log_file.write(f"cmd: {' '.join(cmd)}\n")
     log_file.write(f"models: {target_id} ({target_local}), "
@@ -155,7 +191,7 @@ def start_server(
     log_file.write(f"preset: {preset_file}\n")
     log_file.flush()
 
-    print(f"Starting llama-server on http://{config.host}:{config.port} "
+    print(f"Starting llama server on http://{config.host}:{config.port} "
           f"(log: {config.server_log_path})")
 
     proc = subprocess.Popen(cmd, stdout=log_file, stderr=subprocess.STDOUT)
@@ -217,7 +253,7 @@ def _print_log_tail(config: HarnessConfig, n: int = 30) -> None:
 
 
 def stop_server(proc: subprocess.Popen) -> None:
-    """Gracefully stop the llama-server subprocess and close its log file."""
+    """Gracefully stop the llama server subprocess and close its log file."""
     if proc.poll() is None:
         proc.send_signal(signal.SIGTERM)
         try:

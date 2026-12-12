@@ -1,7 +1,7 @@
 # llm-eval
 
 Benchmark harness for evaluating models served by a **llama.cpp router
-server** (`llama-server --models-preset ...`). Everything — model download,
+server** (`llama serve --models-preset ...`). Everything — model download,
 server startup, and eval execution — is driven by a single CLI:
 `llm-eval-harness`.
 
@@ -42,15 +42,17 @@ Notes:
 
 ## Requirements
 
-- A **custom llama.cpp build** — the router mode that the CLI depends on
-  (`--models-preset`, `--models-max`, `--models-memory-margin`) requires a
-  current source build. Build it following the official docs:
-  <https://github.com/ggml-org/llama.cpp/blob/master/docs/build.md>
+- A **pre-built llama.cpp `llama` executable** — the router mode that the
+  CLI depends on (`llama serve --models-preset ...`, `--models-max`,
+  `--models-memory-margin`) ships in the official pre-built packages:
+  <https://github.com/ggml-org/llama.cpp/releases>
   (router/server flags are documented in
   <https://github.com/ggml-org/llama.cpp/blob/master/tools/server/README.md>).
-  The CLI looks for `llama-server` on `PATH` by default; set the
-  `LLAMA_SERVER_BIN` environment variable or pass `--llama-server-bin` to
-  point at a custom binary.
+  The CLI looks for the pre-built `~/.llama-app/llama` first, then `llama`
+  on `PATH` (a legacy standalone `llama-server` on `PATH` also works).
+  Set the `LLAMA_BIN` environment variable or pass `--llama-bin` to point
+  at a different binary (`LLAMA_SERVER_BIN` / `--llama-server-bin` are
+  kept as legacy aliases).
 - Python >= 3.11 with `uv` (or plain `pip`).
 
 ## Install
@@ -93,7 +95,7 @@ automatic `find-slots` probe that measures the max OOM-free slot count for
 the target and judge and uses it as their `parallel` setting (skipped for
 a model when `--target-slots`/`--target-batch-size` or
 `--judge-slots`/`--judge-batch-size` is passed; see `find-slots` below), (3)
-`llama-server` in router mode, (4) the EvalScope generation tasks (gsm8k,
+`llama serve` in router mode, (4) the EvalScope generation tasks (gsm8k,
 ifeval, mt_bench, bfcl_v3) with concurrency = target slots, (5) server
 shutdown. mt_bench runs as two passes so the router never swaps between the
 target and judge model within a single run: first the answer generation

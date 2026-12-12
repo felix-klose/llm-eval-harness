@@ -65,10 +65,14 @@ def _add_server_args(p: argparse.ArgumentParser) -> None:
     p.add_argument("--host", default=None, help="Server host (default 127.0.0.1)")
     p.add_argument("--port", type=int, default=None, help="Server port (default 8080)")
     p.add_argument("--api-key", default=None, help="API key for the server")
-    p.add_argument("--llama-server-bin", default=None,
-                   help="Path to llama-server binary. If omitted, "
-                        "$LLAMA_SERVER_BIN is tried first, then 'llama-server' "
-                        "on PATH.")
+    p.add_argument("--llama-bin", dest="llama_bin", default=None,
+                   help="Path to the unified `llama` binary (served via "
+                        "`llama serve`). If omitted, $LLAMA_BIN is tried "
+                        "first, then the pre-built ~/.llama-app/llama, then "
+                        "'llama' and 'llama-server' on PATH.")
+    p.add_argument("--llama-server-bin", dest="llama_server_bin", default=None,
+                   help="Legacy alias for --llama-bin (also $LLAMA_SERVER_BIN); "
+                        "accepts a standalone llama-server binary too.")
     p.add_argument("--target-slots", type=int, default=None,
                    help="Parallel slots for the target model (default 4)")
     p.add_argument("--target-ctx-per-slot", type=int, default=None,
@@ -212,7 +216,9 @@ def _build_config(args) -> HarnessConfig:
         overrides["port"] = args.port
     if getattr(args, "api_key", None):
         overrides["api_key"] = args.api_key
-    if getattr(args, "llama_server_bin", None):
+    if getattr(args, "llama_bin", None):
+        overrides["llama_server_bin"] = args.llama_bin
+    elif getattr(args, "llama_server_bin", None):
         overrides["llama_server_bin"] = args.llama_server_bin
     if getattr(args, "models_max", None):
         overrides["models_max"] = args.models_max

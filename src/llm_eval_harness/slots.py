@@ -8,7 +8,7 @@ Two layers:
    upper bound for the search. Assumes an f16 KV cache (the harness preset
    does not set -ctk/-ctv, so llama.cpp defaults to f16).
 
-2. Empirical binary search (ground truth): restart llama-server with a
+2. Empirical binary search (ground truth): restart the llama server with a
    candidate slot count, fire one max-length prompt per slot concurrently
    (worst case: every slot's KV cache fully allocated at once), and check
    that all requests succeed and the server stays healthy. OOM can surface

@@ -14,7 +14,7 @@ server that serves the remaining (generation) tasks afterwards.
 Typical flow inside ``llm-eval-harness run``:
     1. download missing GGUFs
     2. run_lm_eval_tasks_gguf(...)   <- this module, model loaded + unloaded
-    3. start llama-server
+    3. start the llama server (`llama serve`)
     4. run the EvalScope generation tasks against the server
 """
 
