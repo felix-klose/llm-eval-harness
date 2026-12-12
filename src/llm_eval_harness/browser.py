@@ -189,7 +189,6 @@ TASK_DESCRIPTIONS = {
     "multi_turn_base": "BFCL multi-turn: base scenario.",
     "multi_turn_miss_func": "BFCL multi-turn: scenario with a missing function.",
     "multi_turn_miss_param": "BFCL multi-turn: scenario with a missing parameter.",
-    "multi_turn_long_context": "BFCL multi-turn: long-context scenario.",
     "RELEVANCE": "BFCL relevance detection: judging whether a tool call is relevant to the user query.",
     "irrelevance": "BFCL: irrelevant queries (model should not call any tool).",
     "live_relevance": "BFCL: live relevance detection.",

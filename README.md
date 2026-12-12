@@ -17,7 +17,7 @@ Two evaluation engines are used, chosen per task:
 | `gsm8k` | EvalScope | generation (exact-match acc) |
 | `ifeval` | EvalScope | generation |
 | `mt_bench` | EvalScope | generation, LLM-judged |
-| `bfcl_v3` (all 17 subsets) | EvalScope | generation, function calling |
+| `bfcl_v3` (16 subsets; `multi_turn_long_context` excluded) | EvalScope | generation, function calling |
 
 The lm-eval loglikelihood tasks run **locally on the target GGUF**: it is
 loaded directly as a transformers `PreTrainedModel` and scored by lm-eval's
@@ -31,6 +31,10 @@ Notes:
 
 - `mmlu` replaces the former EvalScope `mmlu_redux` task (lm-eval has no
   `mmlu_redux` loglikelihood task); `truthfulqa_mc2` replaces `truthful_qa`.
+- `bfcl_v3` runs 16 of the 17 subsets: the `multi_turn_long_context`
+  long-context benchmark is **excluded** (its deliberately huge prompts need
+  a large ctx-per-slot on the server). Pass it explicitly via
+  `--bfcl-subsets multi_turn_long_context` if you want it.
 - The lm-eval scores **are** comparable to published leaderboard values.
   The EvalScope scores are not (different protocol).
 - All files the harness writes stay inside this project directory:

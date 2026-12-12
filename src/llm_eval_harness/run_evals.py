@@ -81,13 +81,14 @@ def split_datasets(datasets):
 # prompt.)
 DEFAULT_FEWSHOT = {task: 0 for task in LM_EVAL_TASKS}
 
-# BFCL v3 subsets: all 17, including multi_turn_long_context (its prompts are
-# deliberately huge; it needs a large ctx-per-slot on the server).
+# BFCL v3 subsets: all except multi_turn_long_context, which is excluded
+# (its prompts are deliberately huge and need a large ctx-per-slot on the
+# server, so it is not part of the default suite).
 BFCL_ALL_SUBSETS = [
     "simple", "multiple", "parallel", "parallel_multiple", "java", "javascript",
     "live_simple", "live_multiple", "live_parallel", "live_parallel_multiple",
     "irrelevance", "live_relevance", "live_irrelevance", "multi_turn_base",
-    "multi_turn_miss_func", "multi_turn_miss_param", "multi_turn_long_context",
+    "multi_turn_miss_func", "multi_turn_miss_param",
 ]
 DEFAULT_BFCL_SUBSETS = list(BFCL_ALL_SUBSETS)
 
