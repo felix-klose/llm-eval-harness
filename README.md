@@ -25,7 +25,9 @@ the llama.cpp server is started, via one of two backends
 
 - `llama-cpp` (default): the GGUF is scored directly by llama.cpp through
   llama-cpp-python — no transformers dequantization (see
-  `llama_cpp_lm.py`). Contexts are freed again afterwards so their memory
+  `llama_cpp_lm.py`; for GPU offload, see
+  [GPU support for the llama-cpp backend](#gpu-support-for-the-llama-cpp-backend-llama-cpp-python)).
+  Contexts are freed again afterwards so their memory
   is available for the server.
 - `hflm`: the GGUF is loaded as a transformers `PreTrainedModel` and scored
   by lm-eval's HFLM in batched GPU forward passes (`batch_size="auto"`;
@@ -72,6 +74,106 @@ This installs the Python dependencies (declared in `pyproject.toml`:
 - `llm-eval-harness` — the unified CLI (download + serve + eval)
 - `run-evals` — standalone eval runner for the generation tasks (assumes a
   server is already running)
+
+## GPU support for the llama-cpp backend (llama-cpp-python)
+
+The default `llama-cpp` loglikelihood backend only offloads layers to the
+GPU (`--ngl`, used as the backend's `n_gpu_layers`) if its
+`llama-cpp-python` dependency is built with CUDA support. A plain
+`pip install llama-cpp-python` compiles llama.cpp for **CPU only** — GPU
+offload is then silently ignored. Worse, a build compiled against a
+CUDA/architecture setup that does not match the system can crash at model
+load with `Illegal instruction (core dumped)`, so install a matching build
+before running the full pipeline.
+
+### Check the system's CUDA toolkit first
+
+Pick the install variant from the CUDA version actually installed:
+
+```bash
+nvcc --version     # the installed CUDA toolkit version -> use this to pick the wheel tag
+nvidia-smi         # driver version + max CUDA version the DRIVER supports (top right)
+nvidia-smi --query-gpu=compute_cap --format=csv,noheader   # GPU compute capability
+```
+
+`nvcc` ships with the CUDA toolkit and reports its version (e.g.
+`release 12.4` → wheel tag `cu124`). `nvidia-smi` reports the *driver's*
+maximum supported CUDA version — it is **not** the installed toolkit
+version; the wheel's CUDA version must not exceed it. If `nvcc` is not
+found, the CUDA toolkit is not installed (or not on `PATH`).
+
+### Install a prebuilt CUDA wheel
+
+Per <https://pypi.org/project/llama-cpp-python/>, prebuilt wheels with
+CUDA support are available from an extra index, with tag matching the
+toolkit version reported by `nvcc`:
+
+```bash
+uv pip install --python .venv/bin/python llama-cpp-python \
+    --extra-index-url https://abetlen.github.io/llama-cpp-python/whl/<cuda-version>
+```
+
+Wheel tags: `cu118` (CUDA 11.8), `cu121`/`cu122`/`cu123`/`cu124`/`cu125`
+(CUDA 12.1–12.5), `cu130` (CUDA 13.0), `cu132` (CUDA 13.2). Example for a
+CUDA 12.4 toolkit:
+
+```bash
+uv pip install --python .venv/bin/python llama-cpp-python \
+    --extra-index-url https://abetlen.github.io/llama-cpp-python/whl/cu124
+```
+
+Wheel requirements (see the PyPI page for the authoritative list): the
+CUDA version matches the tag, GPU compute capability is 6.0–8.9 for
+`cu118` wheels, 6.0+ for CUDA 12 wheels, 7.5+ for CUDA 13 wheels, and
+Python is 3.10–3.12 (this harness uses 3.11). If the toolkit's minor
+version has no exact tag, use the closest lower tag within the same
+major version. The CUDA runtime libraries the wheel links against
+(cuBLAS etc.) can come from the system toolkit or from the pip-provided
+`cuda-toolkit` / `nvidia-*` packages — in either case the CUDA version
+must match the wheel tag, and the driver (`nvidia-smi`) must support it.
+
+Two gotchas:
+
+- The wheel index lags PyPI releases (at the time of writing its newest
+  version is 0.3.37, while PyPI has 0.3.38). With uv's default index
+  strategy the extra index takes precedence for `llama-cpp-python`, so
+  the command above installs the newest *wheel* version; pinning a
+  version newer than the newest wheel fails with a `no version` error.
+- The project's `pyproject.toml`/`uv.lock` reference plain PyPI, whose
+  `llama-cpp-python` package builds from source for CPU only. A full
+  environment re-sync (`uv sync` or recreating `.venv`) therefore
+  replaces the CUDA wheel with the CPU build — redo the CUDA wheel
+  install afterwards.
+
+### Alternative: build from source with the local toolkit
+
+If you prefer a build tailored to your machine (or no wheel matches):
+
+```bash
+CMAKE_ARGS="-DGGML_CUDA=on" \
+    uv pip install --python .venv/bin/python llama-cpp-python \
+    --force-reinstall --no-cache
+```
+
+This compiles llama.cpp against the local CUDA toolkit (`nvcc`) and the
+native CPU architecture, and takes considerably longer than a wheel.
+
+### Verify the installed build
+
+```bash
+.venv/bin/python -c "import llama_cpp; print(llama_cpp.llama_supports_gpu_offload())"
+```
+
+`True` means GPU offload is available to the llama-cpp backend. A quick
+load test (any small GGUF) catches `Illegal instruction`-style build
+mismatches before a long eval run:
+
+```bash
+.venv/bin/python -c "
+from llama_cpp import Llama
+Llama('models/<model>.gguf', n_ctx=512, n_gpu_layers=-1, verbose=True)
+print('load OK')"
+```
 
 ## Usage
 
