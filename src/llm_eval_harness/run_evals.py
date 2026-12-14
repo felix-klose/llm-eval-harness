@@ -106,7 +106,7 @@ def check_server(base_url, api_key, needed_ids):
     except Exception as e:  # noqa: BLE001
         print(f"ERROR: cannot reach {base_url}: {e}", file=sys.stderr)
         print("Start the server first, e.g.:\n"
-              "  llm-eval-harness serve --model <spec>", file=sys.stderr)
+              "  llm-eval-harness serve --models <spec>", file=sys.stderr)
         sys.exit(1)
     ids = {m.get("id") for m in data.get("data", [])}
     missing = [i for i in needed_ids if i not in ids]

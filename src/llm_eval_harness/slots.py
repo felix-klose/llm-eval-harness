@@ -28,7 +28,7 @@ import urllib.error
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
-from .config import HarnessConfig
+from .config import HarnessConfig, ModelSpec
 
 # Fixed VRAM overheads not attributable to weights or KV: CUDA context,
 # allocator fragmentation, activations. Conservative.
@@ -112,33 +112,40 @@ def gguf_supported_context(path: Path) -> int | None:
     return None
 
 
+def clamp_spec_ctx_per_slot(spec: ModelSpec, local: Path, label: str) -> ModelSpec:
+    """Clamp one ModelSpec's ctx_per_slot to min(supported, configured).
+
+    llama.cpp silently reduces a per-slot ctx-size that exceeds the model's
+    supported context, but the combined ctx-size (slots x ctx-per-slot) sent
+    in the router preset stays too large. Clamping up front, before the
+    server or any probe is started, keeps total_ctx at what the model
+    supports.
+    """
+    try:
+        supported = gguf_supported_context(local)
+    except (OSError, ValueError, KeyError) as e:
+        print(f"[{label}] WARNING: could not read supported context size "
+              f"from {local} ({e}); keeping configured ctx/slot "
+              f"{spec.ctx_per_slot}")
+        return spec
+    if supported is not None and spec.ctx_per_slot > supported:
+        print(f"[{label}] ctx/slot {spec.ctx_per_slot} exceeds the model's "
+              f"supported context {supported}; clamping to {supported} "
+              f"(total ctx {spec.slots * spec.ctx_per_slot} -> "
+              f"{spec.slots * supported})")
+        return dataclasses.replace(spec, ctx_per_slot=supported)
+    return spec
+
+
 def clamp_ctx_per_slot(
     cfg: HarnessConfig,
     target_local: Path,
     judge_local: Path,
 ) -> None:
-    """Clamp each model's ctx_per_slot to min(supported, configured).
-
-    llama.cpp silently reduces a per-slot ctx-size that exceeds the model's
-    supported context, but the combined ctx-size (slots x ctx-per-slot) sent
-    in the router preset stays too large. Clamp up front, before the server
-    or any probe is started, so total_ctx reflects what the model supports.
-    """
-    for role, local in (("target", target_local), ("judge", judge_local)):
-        spec = getattr(cfg, role)
-        try:
-            supported = gguf_supported_context(local)
-        except (OSError, ValueError, KeyError) as e:
-            print(f"[{role}] WARNING: could not read supported context size "
-                  f"from {local} ({e}); keeping configured ctx/slot "
-                  f"{spec.ctx_per_slot}")
-            continue
-        if supported is not None and spec.ctx_per_slot > supported:
-            print(f"[{role}] ctx/slot {spec.ctx_per_slot} exceeds the model's "
-                  f"supported context {supported}; clamping to {supported} "
-                  f"(total ctx {spec.slots * spec.ctx_per_slot} -> "
-                  f"{spec.slots * supported})")
-            spec.ctx_per_slot = supported
+    """Clamp the config's target and judge ctx_per_slot to
+    min(supported, configured) (see clamp_spec_ctx_per_slot)."""
+    cfg.target = clamp_spec_ctx_per_slot(cfg.target, target_local, "target")
+    cfg.judge = clamp_spec_ctx_per_slot(cfg.judge, judge_local, "judge")
 
 
 def kv_bytes_per_token(meta: dict) -> int:
@@ -347,8 +354,8 @@ def probe_slots(
     log_offset = log_path.stat().st_size if log_path.exists() else 0
     try:
         proc = start_server(
-            probe_cfg, target_local, judge_local, target_id, judge_id,
-            wait=True, ready_timeout=ready_timeout,
+            probe_cfg, [(target_id, target_local, probe_cfg.target)],
+            judge_local, judge_id, wait=True, ready_timeout=ready_timeout,
         )
     except SystemExit:
         # Server died or never became ready — typically OOM at load time.

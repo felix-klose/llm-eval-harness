@@ -6,9 +6,12 @@ Subcommands:
            GGUF (llama.cpp backend by default, HFLM via --lm-backend hflm),
            start the router server, run the generation evals against
            it, then stop the server. (The full pipeline in one command.)
+           With multiple --models entries the pipeline runs once per
+           model, in turn.
     serve  Download models and start the router server (blocks until
-           Ctrl+C). Use this when you want to run evals separately.
-    find-slots  Probe the maximum parallel slots for the target model
+           Ctrl+C). All --models entries are served on the one router.
+           Use this when you want to run evals separately.
+    find-slots  Probe the maximum parallel slots for each --models entry
            without OOM, then print the recommended --target-slots value.
     eval   Run the eval suite against an already-running server.
     report Build the unified JSON report for one model's results.
@@ -16,13 +19,15 @@ Subcommands:
 
 Examples:
     # Full pipeline (smoke test):
-    llm-eval-harness run --model unsloth/Qwen3-4B-Instruct-2507-GGUF:Q4_K_M --limit 10
+    llm-eval-harness run --models unsloth/Qwen3-4B-Instruct-2507-GGUF:Q4_K_M --limit 10
 
-    # Full suite:
-    llm-eval-harness run --model unsloth/Qwen3-4B-Instruct-2507-GGUF:Q4_K_M
+    # Full suite, several models benchmarked one after the other:
+    llm-eval-harness run --models unsloth/Qwen3-4B-Instruct-2507-GGUF:Q4_K_M \
+        LiquidAI/LFM2.5-350M-GGUF:Q4_K_M
 
-    # Start server only, then eval separately:
-    llm-eval-harness serve --model unsloth/Qwen3-4B-Instruct-2507-GGUF:Q4_K_M &
+    # Start server only (serves all listed models plus the judge), then
+    # eval separately:
+    llm-eval-harness serve --models unsloth/Qwen3-4B-Instruct-2507-GGUF:Q4_K_M &
     llm-eval-harness eval --model-id unsloth__Qwen3-4B-Instruct-2507-GGUF__Q4_K_M \
         --judge-model-id AtlaAI__Selene-1-Mini-Llama-3.1-8B-Q4_K_M-GGUF__selene-1-mini-llama-3.1-8b-q4_k_m.gguf
 """
@@ -30,6 +35,7 @@ Examples:
 from __future__ import annotations
 
 import argparse
+import dataclasses
 import json
 import signal
 import sys
@@ -41,6 +47,7 @@ from .models import (
     ensure_models,
     find_gguf_for_model_id,
     model_id_from_spec,
+    resolve_to_local,
 )
 from .run_evals import (
     ALL_DATASETS,
@@ -57,12 +64,17 @@ from .run_evals import (
 # ---------------------------------------------------------------------------
 
 def _add_server_args(p: argparse.ArgumentParser) -> None:
-    """Server / model / download options shared by `run` and `serve`."""
-    p.add_argument("--model", required=True,
-                   help="Target model: HF repo[:QUANT_OR_FILE.gguf] or local "
-                        ".gguf path, e.g. unsloth/Qwen3-4B-Instruct-2507-GGUF:Q4_K_M")
+    """Server / model / download options shared by `run`, `serve` and
+    `find-slots`."""
+    p.add_argument("--models", nargs="+", required=True, metavar="MODEL",
+                   help="Target model(s): HF repo[:QUANT_OR_FILE.gguf] or "
+                        "local .gguf path, e.g. "
+                        "unsloth/Qwen3-4B-Instruct-2507-GGUF:Q4_K_M. Pass "
+                        "several to benchmark them in a row ('run') or "
+                        "serve them all on one router ('serve', 'find-slots')")
     p.add_argument("--judge-model", default=DEFAULT_JUDGE_SPEC,
-                   help="Judge model (MT-Bench), same format as --model")
+                   help="Judge model (MT-Bench), same format as a --models "
+                        "entry")
     p.add_argument("--host", default=None, help="Server host (default 127.0.0.1)")
     p.add_argument("--port", type=int, default=None, help="Server port (default 8080)")
     p.add_argument("--api-key", default=None, help="API key for the server")
@@ -220,8 +232,9 @@ def build_parser() -> argparse.ArgumentParser:
 # Config building from parsed args
 # ---------------------------------------------------------------------------
 
-def _build_config(args) -> HarnessConfig:
-    """Build a HarnessConfig from CLI args, letting env vars fill gaps."""
+def _build_config(args, target_spec: str) -> HarnessConfig:
+    """Build a HarnessConfig for one target model, letting env vars fill
+    gaps."""
     overrides: dict = {}
     if getattr(args, "host", None):
         overrides["host"] = args.host
@@ -245,7 +258,7 @@ def _build_config(args) -> HarnessConfig:
         overrides["judge_batch_size"] = args.judge_batch_size
 
     cfg = HarnessConfig.from_env(
-        target_spec=args.model,
+        target_spec=target_spec,
         judge_spec=args.judge_model,
         **overrides,
     )
@@ -360,13 +373,10 @@ def _auto_size_slots(args, cfg, target_local, judge_local, target_id,
         print(f"[{role}] auto-sized to {n} slots")
 
 
-def cmd_run(args) -> int:
-    """Full pipeline: download → local GGUF loglikelihood evals → start
-    server → remaining evals → stop server."""
-    cfg = _build_config(args)
-    if not cfg.target.spec:
-        print("ERROR: --model is required.", file=sys.stderr)
-        return 1
+def _run_pipeline(args, model_spec: str) -> None:
+    """Full pipeline for ONE target model: download → local GGUF
+    loglikelihood evals → start server → remaining evals → stop server."""
+    cfg = _build_config(args, model_spec)
 
     print("== Step 1: resolving/downloading models ==")
     target_local, judge_local, target_id, judge_id = ensure_models(cfg)
@@ -401,7 +411,10 @@ def cmd_run(args) -> int:
                          target_id, judge_id)
         print("\n== Step 3: starting server ==")
         from .server import start_server, stop_server
-        proc = start_server(cfg, target_local, judge_local, target_id, judge_id)
+        proc = start_server(
+            cfg, [(target_id, target_local, cfg.target)],
+            judge_local, judge_id,
+        )
         try:
             print("\n== Step 4: running generation evals against the server ==")
             run_suite(
@@ -429,26 +442,72 @@ def cmd_run(args) -> int:
     else:
         print("\n== No server-based tasks; writing unified report ==")
         _write_report(output_dir, target_id, target_alias)
+
+
+def cmd_run(args) -> int:
+    """Full pipeline, once per --models entry, in turn. A model that fails
+    is reported at the end; the remaining models still run."""
+    models: list[str] = args.models
+    failures: list[tuple[str, str]] = []
+    for idx, model_spec in enumerate(models, 1):
+        if len(models) > 1:
+            print(f"\n########## model {idx}/{len(models)}: {model_spec} ##########")
+        try:
+            _run_pipeline(args, model_spec)
+        except SystemExit as e:
+            failures.append((model_spec, f"exited with {e.code}"))
+            print(f"[!] pipeline for '{model_spec}' failed "
+                  f"(exit code {e.code}); continuing with the next model",
+                  file=sys.stderr)
+        except KeyboardInterrupt:
+            raise
+        except Exception as e:  # noqa: BLE001
+            failures.append((model_spec, str(e)))
+            print(f"[!] pipeline for '{model_spec}' failed: {e}; "
+                  f"continuing with the next model", file=sys.stderr)
+    if len(models) > 1:
+        print("\n================ run summary ================")
+        for model_spec in models:
+            failed = next((msg for spec, msg in failures if spec == model_spec),
+                          None)
+            status = f"FAILED ({failed})" if failed else "ok"
+            print(f"  {model_spec:<50} {status}")
+    if failures:
+        n_ok = len(models) - len(failures)
+        print(f"\n{len(failures)} of {len(models)} model(s) failed; "
+              f"{n_ok} completed.", file=sys.stderr)
+        return 1
     return 0
 
 
 def cmd_serve(args) -> int:
-    """Download models and start the server; block until interrupted."""
-    cfg = _build_config(args)
-    if not cfg.target.spec:
-        print("ERROR: --model is required.", file=sys.stderr)
-        return 1
+    """Download models and start the server with every --models entry
+    (plus the judge); block until interrupted."""
+    from .slots import clamp_spec_ctx_per_slot
+
+    cfg = _build_config(args, args.models[0])
 
     print("== Resolving models ==")
-    target_local, judge_local, target_id, judge_id = ensure_models(cfg)
-    print(f"  target model id: {target_id}")
+    judge_local = resolve_to_local(cfg.judge.spec, cfg.models_dir)
+    judge_id = model_id_from_spec(cfg.judge.spec)
     print(f"  judge  model id: {judge_id}")
 
-    from .slots import clamp_ctx_per_slot
-    clamp_ctx_per_slot(cfg, target_local, judge_local)
+    # One router preset section per target model, each with its own
+    # (clamped) serving parameters; the base per-model settings come from
+    # the --target-* flags / env, duplicated per model.
+    targets = []
+    for model_spec in args.models:
+        target_local = resolve_to_local(model_spec, cfg.models_dir)
+        target_id = model_id_from_spec(model_spec)
+        spec = clamp_spec_ctx_per_slot(
+            dataclasses.replace(cfg.target, spec=model_spec),
+            target_local, f"target {target_id}")
+        targets.append((target_id, target_local, spec))
+        print(f"  target model id: {target_id}")
+    cfg.judge = clamp_spec_ctx_per_slot(cfg.judge, judge_local, "judge")
 
     from .server import start_server, stop_server
-    proc = start_server(cfg, target_local, judge_local, target_id, judge_id)
+    proc = start_server(cfg, targets, judge_local, judge_id)
 
     def _handle_sigint(signum, frame):
         print("\n== Stopping server ==")
@@ -466,37 +525,53 @@ def cmd_serve(args) -> int:
 
 
 def cmd_find_slots(args) -> int:
-    """Probe the max OOM-free slot count for the target model."""
-    cfg = _build_config(args)
-    if not cfg.target.spec:
-        print("ERROR: --model is required.", file=sys.stderr)
-        return 1
+    """Probe the max OOM-free slot count for each --models entry (the
+    judge is probed once up front)."""
+    from .slots import clamp_ctx_per_slot, find_max_slots
 
+    # Judge slots are model-independent: probe it once, with the first
+    # target model filling the target side of the server.
+    cfg = _build_config(args, args.models[0])
     print("== Resolving models ==")
     target_local, judge_local, target_id, judge_id = ensure_models(cfg)
     print(f"  target model id: {target_id}")
     print(f"  target file: {target_local}")
-
-    from .slots import clamp_ctx_per_slot, find_max_slots
     clamp_ctx_per_slot(cfg, target_local, judge_local)
 
-    results = {}
-    for role in ("target", "judge"):
-        print(f"\n== Probing max slots for the {role} model ==")
-        results[role] = find_max_slots(
-            cfg, role, target_local, judge_local, target_id, judge_id,
+    print("\n== Probing max slots for the judge model ==")
+    judge_max = find_max_slots(
+        cfg, "judge", target_local, judge_local, target_id, judge_id,
+        max_cap=args.max_cap, probe_tokens=args.probe_tokens,
+    )
+
+    failures = []
+    target_maxima = []
+    for model_spec in args.models:
+        cfg = _build_config(args, model_spec)
+        print(f"\n== Probing max slots for target model: {model_spec} ==")
+        target_local, judge_local, target_id, judge_id = ensure_models(cfg)
+        clamp_ctx_per_slot(cfg, target_local, judge_local)
+        target_max = find_max_slots(
+            cfg, "target", target_local, judge_local, target_id, judge_id,
             max_cap=args.max_cap, probe_tokens=args.probe_tokens,
         )
-    target_max, judge_max = results["target"], results["judge"]
-    print(f"\nMax slots without OOM: target={target_max}, judge={judge_max}")
-    if target_max > 0:
-        print(f"Use them with: --target-slots {target_max} "
-              f"--judge-slots {judge_max}")
-    if target_max == 0:
-        print("Even 1 target slot failed — check the server log for OOM "
-              "details.")
-        return 1
-    return 0
+        target_maxima.append((model_spec, target_id, target_max))
+        if target_max == 0:
+            print(f"Even 1 target slot failed for '{model_spec}' — check "
+                  f"the server log for OOM details.", file=sys.stderr)
+            failures.append(model_spec)
+        else:
+            print(f"Max slots without OOM: target={target_max}, "
+                  f"judge={judge_max}")
+            print(f"Use them with: --target-slots {target_max} "
+                  f"--judge-slots {judge_max}")
+
+    if len(args.models) > 1:
+        print("\n================ find-slots summary ================")
+        for model_spec, _target_id, target_max in target_maxima:
+            print(f"  {model_spec:<50} target={target_max} "
+                  f"(judge={judge_max})")
+    return 1 if failures else 0
 
 
 def cmd_eval(args) -> int:

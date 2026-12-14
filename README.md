@@ -192,17 +192,27 @@ print('load OK')"
 ```bash
 # Smoke test (10 samples per dataset):
 .venv/bin/llm-eval-harness run \
-    --model unsloth/Qwen3-4B-Instruct-2507-GGUF:Q4_K_M --limit 10
+    --models unsloth/Qwen3-4B-Instruct-2507-GGUF:Q4_K_M --limit 10
 
 # Full suite:
 .venv/bin/llm-eval-harness run \
-    --model unsloth/Qwen3-4B-Instruct-2507-GGUF:Q4_K_M
+    --models unsloth/Qwen3-4B-Instruct-2507-GGUF:Q4_K_M
 
 # Subset of datasets:
 .venv/bin/llm-eval-harness run \
-    --model unsloth/Qwen3-4B-Instruct-2507-GGUF:Q4_K_M \
+    --models unsloth/Qwen3-4B-Instruct-2507-GGUF:Q4_K_M \
     --datasets mmlu_redux gsm8k ifeval
+
+# Several models, benchmarked one after the other in a single run:
+.venv/bin/llm-eval-harness run \
+    --models unsloth/Qwen3-4B-Instruct-2507-GGUF:Q4_K_M \
+             LiquidAI/LFM2.5-350M-GGUF:Q4_K_M
 ```
+
+`--models` accepts one or more target models. With several entries the
+whole pipeline (download, local loglikelihood evals, slot probe, server,
+generation evals, shutdown) runs once per model, in turn; a model that
+fails is reported in the end-of-run summary and does not stop the others.
 
 The CLI downloads both the target and judge models into `./models/` (once),
 then runs the pipeline in phases: (1) the lm-eval loglikelihood tasks on the
@@ -224,9 +234,10 @@ started at all. Results land in `./results/<alias>/` (see below).
 ### Serve and eval separately
 
 ```bash
-# Terminal 1 — start the server (blocks until Ctrl+C):
+# Terminal 1 — start the server (blocks until Ctrl+C); all --models
+# entries are served on the one router:
 .venv/bin/llm-eval-harness serve \
-    --model unsloth/Qwen3-4B-Instruct-2507-GGUF:Q4_K_M
+    --models unsloth/Qwen3-4B-Instruct-2507-GGUF:Q4_K_M
 
 # Terminal 2 — run evals against it:
 .venv/bin/llm-eval-harness eval \
