@@ -5,8 +5,8 @@ Scans a per-model results directory (``results/<model-id>/``) and merges
 every benchmark result into a single JSON report:
 
   * lm-eval-harness results (``lm-eval/<task>_<stamp>.json``): groups are
-    scaffolded into their subtasks (``mmlu -> mmlu_stem ->
-    mmlu_abstract_algebra -> ...``) using the result file's
+    scaffolded into their subtasks (``mmlu_redux -> mmlu_redux_stem ->
+    mmlu_redux_abstract_algebra -> ...``) using the result file's
     ``group_subtasks`` mapping. Every node — group or leaf task — carries
     the eval results of that node (all numeric metrics, e.g. ``acc,none``
     *and* ``acc_stderr,none``), so the full-group aggregate sits next to
@@ -95,7 +95,7 @@ def _lm_node(name: str, results: dict, groups: dict,
 def _lm_benchmark(task: str, path: Path, data: dict) -> dict:
     """Benchmark node for one lm-eval result file.
 
-    The requested task (e.g. ``mmlu``) is the root; groups hang off it via
+    The requested task (e.g. ``mmlu_redux``) is the root; groups hang off it via
     ``group_subtasks``. Tasks without groups are single-node benchmarks.
     """
     results = data.get("results", {})
@@ -103,7 +103,7 @@ def _lm_benchmark(task: str, path: Path, data: dict) -> dict:
     group_subtasks = data.get("group_subtasks", {})
 
     # Roots: nodes that are nobody's subtask. Normally exactly the
-    # requested task (e.g. 'mmlu'); fall back to every results key.
+    # requested task (e.g. 'mmlu_redux'); fall back to every results key.
     subtask_names = {s for subs in group_subtasks.values() for s in subs}
     all_nodes = set(results) | set(groups)
     roots = sorted(n for n in all_nodes if n not in subtask_names) or sorted(all_nodes)

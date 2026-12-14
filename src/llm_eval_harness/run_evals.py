@@ -5,9 +5,9 @@ server via its OpenAI-compatible API.
 Two engines are used, chosen per task:
 
   * lm-eval-harness (loglikelihood / multiple-choice scoring):
-        mmlu (replaces mmlu_redux, which lm-eval does not support for
-        loglikelihood), arc_challenge, hellaswag, winogrande,
-        truthfulqa_mc2 (replaces truthful_qa)
+        mmlu_redux (custom loglikelihood task in lm_eval_tasks/; lm-eval
+        ships MMLU Redux only as a generative task), arc_challenge,
+        hellaswag, winogrande, truthfulqa_mc2 (replaces truthful_qa)
     These run locally on the target GGUF (llama.cpp backend by default,
     or lm-eval's HFLM via ``--lm-backend hflm``; see llama_cpp_lm.py and
     gguf_lm.py), driven by the unified CLI before the server is started —
@@ -49,7 +49,7 @@ DEFAULT_OUTPUT_DIR = PROJECT_ROOT / "results"
 # scoring; driven by the CLI via llama_cpp_lm.py / gguf_lm.py, not
 # through this module).
 LM_EVAL_TASKS = [
-    "mmlu", "arc_challenge", "hellaswag", "winogrande", "truthfulqa_mc2",
+    "mmlu_redux", "arc_challenge", "hellaswag", "winogrande", "truthfulqa_mc2",
 ]
 
 # Tasks run through EvalScope against the server API (generation-based
@@ -133,6 +133,25 @@ def lm_eval_scores(results, task):
         if isinstance(value, (int, float)) and not isinstance(value, bool):
             scores.append((key, float(value)))
     return scores
+
+
+def lm_eval_task_manager():
+    """lm-eval TaskManager that also indexes the custom task packages
+    shipped in this harness (``llm_eval_harness/lm_eval_tasks/``) on top
+    of lm-eval's built-in tasks.
+
+    This is what makes ``mmlu_redux`` runnable as a loglikelihood
+    (multiple_choice) task: lm-eval ships MMLU Redux only as a generative
+    task, so the loglikelihood variant lives here as a custom package
+    (same protocol as lm-eval's ``mmlu`` task, pointed at the
+    ``fxmarty/mmlu-redux-2.0-ok`` dataset).
+    """
+    from pathlib import Path
+
+    from lm_eval.tasks import TaskManager
+
+    custom_dir = Path(__file__).parent / "lm_eval_tasks"
+    return TaskManager(include_path=str(custom_dir))
 
 
 # ---------------------------------------------------------------------------

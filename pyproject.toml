@@ -29,3 +29,8 @@ run-evals = "llm_eval_harness.run_evals:main"
 
 [tool.setuptools.packages.find]
 where = ["src"]
+
+# Custom lm-eval task packages (loglikelihood mmlu_redux) shipped inside
+# the wheel; looked up at runtime via TaskManager(include_path=...).
+[tool.setuptools.package-data]
+llm_eval_harness = ["lm_eval_tasks/mmlu_redux/*"]

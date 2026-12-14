@@ -30,7 +30,7 @@ import logging
 import time
 from pathlib import Path
 
-from .run_evals import lm_eval_scores
+from .run_evals import lm_eval_scores, lm_eval_task_manager
 
 logger = logging.getLogger("llm_eval_harness.gguf_lm")
 
@@ -140,6 +140,7 @@ def run_lm_eval_tasks_gguf(
                     num_fewshot=fewshot_map.get(task, 0),
                     limit=limit,
                     log_samples=False,
+                    task_manager=lm_eval_task_manager(),
                 )
                 if results is None:
                     raise RuntimeError("simple_evaluate returned no results")

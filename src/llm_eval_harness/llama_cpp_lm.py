@@ -623,7 +623,7 @@ def run_lm_eval_tasks_llama_cpp(
 
     from lm_eval import evaluator
 
-    from .run_evals import lm_eval_scores
+    from .run_evals import lm_eval_scores, lm_eval_task_manager
 
     if n_gpu_layers is None:
         try:
@@ -663,6 +663,7 @@ def run_lm_eval_tasks_llama_cpp(
                     num_fewshot=fewshot_map.get(task, 0),
                     limit=limit,
                     log_samples=False,
+                    task_manager=lm_eval_task_manager(),
                 )
                 if results is None:
                     raise RuntimeError("simple_evaluate returned no results")

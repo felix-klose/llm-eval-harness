@@ -9,7 +9,7 @@ Two evaluation engines are used, chosen per task:
 
 | Task | Engine | Protocol |
 |---|---|---|
-| `mmlu` | lm-eval-harness (local GGUF) | loglikelihood (acc_norm) |
+| `mmlu_redux` | lm-eval-harness (local GGUF) | loglikelihood (acc) |
 | `arc_challenge` | lm-eval-harness (local GGUF) | loglikelihood (acc_norm) |
 | `hellaswag` | lm-eval-harness (local GGUF) | loglikelihood (acc_norm) |
 | `winogrande` | lm-eval-harness (local GGUF) | loglikelihood (acc_norm) |
@@ -39,8 +39,18 @@ loglikelihood) go through the server's API via EvalScope.
 
 Notes:
 
-- `mmlu` replaces the former EvalScope `mmlu_redux` task (lm-eval has no
-  `mmlu_redux` loglikelihood task); `truthfulqa_mc2` replaces `truthful_qa`.
+- `mmlu_redux` runs as a **custom loglikelihood task** shipped in
+  `src/llm_eval_harness/lm_eval_tasks/mmlu_redux/` — lm-eval ships MMLU
+  Redux only as a generative task, so the harness provides the
+  multiple-choice (loglikelihood) variant itself: the same protocol as
+  lm-eval's `mmlu` task (57 subjects, groups `mmlu_redux_stem`,
+  `mmlu_redux_humanities`, `mmlu_redux_social_sciences`,
+  `mmlu_redux_other`), pointed at the
+  [`fxmarty/mmlu-redux-2.0-ok`](https://huggingface.co/datasets/fxmarty/mmlu-redux-2.0-ok)
+  dataset (~100 re-annotated questions per subject, test split only, so
+  it runs zero-shot). The task package is registered automatically via
+  lm-eval's `TaskManager(include_path=...)`. `truthfulqa_mc2` replaces
+  `truthful_qa`.
 - The lm-eval scores **are** comparable to published leaderboard values.
   The EvalScope scores are not (different protocol).
 - All files the harness writes stay inside this project directory:
@@ -191,7 +201,7 @@ print('load OK')"
 # Subset of datasets:
 .venv/bin/llm-eval-harness run \
     --model unsloth/Qwen3-4B-Instruct-2507-GGUF:Q4_K_M \
-    --datasets mmlu gsm8k ifeval
+    --datasets mmlu_redux gsm8k ifeval
 ```
 
 The CLI downloads both the target and judge models into `./models/` (once),
@@ -251,7 +261,7 @@ Every run writes a unified JSON report to `./results/<alias>/report.json`
 (regenerate anytime with `llm-eval-harness report --model-id <alias>`).
 The report carries both the router `model_id` and the readable `alias`.
 It merges all benchmarks into one file: groups are scaffolded into their
-subtasks (`mmlu -> mmlu_stem -> mmlu_abstract_algebra -> ...`), every group
+subtasks (`mmlu_redux -> mmlu_redux_stem -> mmlu_redux_abstract_algebra -> ...`), every group
 node also carries the eval results of the full group, and all metrics of a
 task are kept (e.g. `acc,none` + `acc_stderr,none`, or all four IFEval
 metrics).
