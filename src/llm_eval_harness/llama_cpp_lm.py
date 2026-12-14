@@ -19,7 +19,9 @@ pool is:
 * grown only while system/GPU memory headroom allows (a hard guard against
   the uncatchable OOM killer when using ``n_parallel="auto"``);
 * probed for throughput when ``n_parallel="auto"``: a sample of real requests
-  is scored at increasing worker counts and the fastest is kept.
+  is scored at increasing worker counts and the fastest is kept (the suite
+  runner re-probes once per task, since the optimal count depends on the
+  task's request geometry).
 """
 
 from __future__ import annotations
@@ -158,6 +160,7 @@ class LlamaCppLM(TemplateLM):
         self._n_ctx_train: int | None = None
         self._auto_workers: int | None = None  # resolved by "auto" probe
 
+
         self._llama_kwargs: dict[str, Any] = dict(
             n_batch=n_batch,
             n_ubatch=n_ubatch,
@@ -212,6 +215,17 @@ class LlamaCppLM(TemplateLM):
     def close(self) -> None:
         """Destroy the context pool, freeing KV-cache / logits memory."""
         self._destroy_pool()
+
+    def reset_auto_probe(self) -> None:
+        """Forget the cached ``n_parallel="auto"`` result.
+
+        The probe's worker count is optimal for the request geometry (and
+        per-context memory footprint) it was measured on. The suite runner
+        calls this before each task, so every task re-probes on its own
+        first batch instead of reusing a count that was sized for a
+        previous task's larger or smaller requests.
+        """
+        self._auto_workers = None
 
     # ------------------------------------------------------------------ #
     # Context pool management
@@ -655,6 +669,11 @@ def run_lm_eval_tasks_llama_cpp(
         )
         for task in tasks:
             print(f"=== {task} (local GGUF, llama.cpp) ===")
+            # Re-probe n_parallel="auto" per task: the cached worker count
+            # was measured on another task's request geometry (context
+            # size -> per-context memory), which need not fit this one.
+            if lm.n_parallel == "auto":
+                lm.reset_auto_probe()
             t0 = time.time()
             try:
                 results = evaluator.simple_evaluate(
