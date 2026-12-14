@@ -39,6 +39,7 @@ import dataclasses
 import json
 import signal
 import sys
+import time
 
 from .config import DEFAULT_JUDGE_SPEC, HarnessConfig, ModelSpec
 from .models import (
@@ -373,6 +374,18 @@ def _auto_size_slots(args, cfg, target_local, judge_local, target_id,
         print(f"[{role}] auto-sized to {n} slots")
 
 
+def _format_duration(seconds: float) -> str:
+    """Format a duration as e.g. '1h 02m 03s', '12m 34s' or '45.2s'."""
+    if seconds < 60:
+        return f"{seconds:.1f}s"
+    seconds = int(round(seconds))
+    h, rem = divmod(seconds, 3600)
+    m, s = divmod(rem, 60)
+    if h:
+        return f"{h}h {m:02d}m {s:02d}s"
+    return f"{m}m {s:02d}s"
+
+
 def _run_pipeline(args, model_spec: str) -> None:
     """Full pipeline for ONE target model: download → local GGUF
     loglikelihood evals → start server → remaining evals → stop server."""
@@ -385,6 +398,9 @@ def _run_pipeline(args, model_spec: str) -> None:
     print(f"  judge  model id: {judge_id}")
     print(f"  target file: {target_local}")
     print(f"  judge  file: {judge_local}")
+
+    # Time the eval run for this model, download excluded.
+    eval_start = time.perf_counter()
 
     # Clamp ctx/slot to each model's supported context before anything
     # (evals, find-slots, server) runs, so the combined ctx-size in the
@@ -442,6 +458,10 @@ def _run_pipeline(args, model_spec: str) -> None:
     else:
         print("\n== No server-based tasks; writing unified report ==")
         _write_report(output_dir, target_id, target_alias)
+
+    print(f"\n== Eval run time for '{target_alias}': "
+          f"{_format_duration(time.perf_counter() - eval_start)} "
+          f"(model download excluded) ==")
 
 
 def cmd_run(args) -> int:
