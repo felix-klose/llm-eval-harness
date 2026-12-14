@@ -167,6 +167,22 @@ def build_dataset_args(ds, is_fc_model, bfcl_subsets=None):
     return {}
 
 
+def apply_bfcl_max_steps(max_steps):
+    """Override bfcl_eval's per-turn inference step limit.
+
+    BFCL v3's generation loop caps the number of model inference steps
+    per multi-turn step with the module constant
+    ``bfcl_eval.constants.default_prompts.MAXIMUM_STEP_LIMIT`` (hardcoded
+    upstream, not exposed through TaskConfig/dataset_args). The loop
+    imports it at call time from that module, so patching the module
+    attribute before the run takes effect.
+    """
+    if max_steps <= 0:
+        raise ValueError("bfcl_max_steps must be greater than 0")
+    from bfcl_eval.constants import default_prompts
+    default_prompts.MAXIMUM_STEP_LIMIT = max_steps
+
+
 def build_generation_config(ds, max_tokens, bfcl_max_tokens):
     if ds == "mt_bench":
         # The adapter enforces the official 1024-token generation cap itself;
@@ -242,6 +258,7 @@ def run_evalscope_task(ds, model_id, judge_model_id, base_url, api_key,
                        concurrency, output_dir, limit, use_cache,
                        ignore_errors, max_tokens, bfcl_max_tokens,
                        no_fc_model, bfcl_subsets, supported,
+                       bfcl_max_steps=10,
                        judge=None, rerun_review=False):
     """Run one EvalScope task; returns the raw run_task result.
 
@@ -253,6 +270,9 @@ def run_evalscope_task(ds, model_id, judge_model_id, base_url, api_key,
     """
     from evalscope import run_task
     from evalscope.config import TaskConfig
+
+    if ds == "bfcl_v3":
+        apply_bfcl_max_steps(bfcl_max_steps)
 
     is_fc_model = not no_fc_model
     desired = {
@@ -308,7 +328,8 @@ def _run_dir_stamps(output_dir: Path) -> set:
 def run_mt_bench_two_pass(model_id, judge_model_id, base_url, api_key,
                           target_concurrency, judge_concurrency, output_dir,
                           limit, use_cache, ignore_errors, max_tokens,
-                          bfcl_max_tokens, no_fc_model, bfcl_subsets, supported):
+                          bfcl_max_tokens, no_fc_model, bfcl_subsets, supported,
+                          bfcl_max_steps=10):
     """Run mt_bench in two passes so the router never swaps models mid-run.
 
     Pass 1 generates both answer turns with the target model only: the judge
@@ -334,6 +355,7 @@ def run_mt_bench_two_pass(model_id, judge_model_id, base_url, api_key,
         target_concurrency, output_dir, limit, use_cache,
         True,  # ignore_errors: mock verdicts never parse; keep generating
         max_tokens, bfcl_max_tokens, no_fc_model, bfcl_subsets, supported,
+        bfcl_max_steps=bfcl_max_steps,
         judge=MOCK_JUDGE_CONFIG,
     )
     # Locate pass 1's run dir: with use_cache set, EvalScope pins work_dir to
@@ -353,7 +375,8 @@ def run_mt_bench_two_pass(model_id, judge_model_id, base_url, api_key,
         "mt_bench", model_id, judge_model_id, base_url, api_key,
         judge_concurrency, output_dir, limit, str(pass1_dir),
         ignore_errors, max_tokens, bfcl_max_tokens, no_fc_model,
-        bfcl_subsets, supported, rerun_review=True,
+        bfcl_subsets, supported, bfcl_max_steps=bfcl_max_steps,
+        rerun_review=True,
     )
     return ret1, ret2
 
@@ -377,7 +400,8 @@ def run_suite(
     use_cache: str | None = None,
     fail_on_error: bool = False,
     max_tokens: int = 4096,
-    bfcl_max_tokens: int = 8192,
+    bfcl_max_tokens: int = 1024,
+    bfcl_max_steps: int = 10,
     no_fc_model: bool = False,
     bfcl_subsets: list[str] | None = None,
     http_logs: bool = False,
@@ -436,6 +460,7 @@ def run_suite(
                     concurrency, judge_concurrency, output_dir, limit,
                     use_cache, ignore_errors, max_tokens, bfcl_max_tokens,
                     no_fc_model, bfcl_subsets, supported,
+                    bfcl_max_steps=bfcl_max_steps,
                 )
             else:
                 ret = run_evalscope_task(
@@ -443,6 +468,7 @@ def run_suite(
                     concurrency, output_dir, limit, use_cache,
                     ignore_errors, max_tokens, bfcl_max_tokens,
                     no_fc_model, bfcl_subsets, supported,
+                    bfcl_max_steps=bfcl_max_steps,
                 )
             results[ds] = f"ok ({time.time() - t0:.0f}s)"
             es_scores.update(extract_scores(ret))
@@ -537,7 +563,11 @@ def parse_args(argv=None):
     p.add_argument("--use-cache", default=None)
     p.add_argument("--fail-on-error", action="store_true")
     p.add_argument("--max-tokens", type=int, default=4096)
-    p.add_argument("--bfcl-max-tokens", type=int, default=8192)
+    p.add_argument("--bfcl-max-tokens", type=int, default=1024)
+    p.add_argument("--bfcl-max-steps", type=int, default=10,
+                   help="Max inference steps per turn for BFCL v3 "
+                        "multi-turn subsets (default 10; bfcl_eval's "
+                        "upstream default is 20)")
     p.add_argument("--no-fc-model", action="store_true")
     p.add_argument("--bfcl-subsets", nargs="+", default=DEFAULT_BFCL_SUBSETS)
     p.add_argument("--http-logs", action="store_true")
@@ -563,6 +593,7 @@ def main(argv=None):
         fail_on_error=args.fail_on_error,
         max_tokens=args.max_tokens,
         bfcl_max_tokens=args.bfcl_max_tokens,
+        bfcl_max_steps=args.bfcl_max_steps,
         no_fc_model=args.no_fc_model,
         bfcl_subsets=args.bfcl_subsets,
         http_logs=args.http_logs,

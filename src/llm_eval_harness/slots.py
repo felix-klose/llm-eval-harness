@@ -398,7 +398,7 @@ def find_max_slots(
     judge_local: Path,
     target_id: str,
     judge_id: str,
-    max_cap: int = 64,
+    max_cap: int = 8,
     probe_tokens: int | None = None,
     probe=probe_slots,
 ) -> int:

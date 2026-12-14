@@ -125,8 +125,12 @@ def _add_eval_args(p: argparse.ArgumentParser) -> None:
                         "(default: ignore errors)")
     p.add_argument("--max-tokens", type=int, default=4096,
                    help="EvalScope only: generation cap for standard benchmarks")
-    p.add_argument("--bfcl-max-tokens", type=int, default=8192,
+    p.add_argument("--bfcl-max-tokens", type=int, default=1024,
                    help="EvalScope only: generation cap for BFCL v3")
+    p.add_argument("--bfcl-max-steps", type=int, default=10,
+                   help="EvalScope only: max inference steps per turn for "
+                        "BFCL v3 (default 10; bfcl_eval's upstream "
+                        "default is 20)")
     p.add_argument("--no-fc-model", action="store_true",
                    help="EvalScope only: target has no native tool calling")
     p.add_argument("--bfcl-subsets", nargs="+", default=DEFAULT_BFCL_SUBSETS,
@@ -168,8 +172,8 @@ def build_parser() -> argparse.ArgumentParser:
         help="Probe the maximum parallel slots the target model can be "
              "served with without going OOM (restarts the server per probe)")
     _add_server_args(find_p)
-    find_p.add_argument("--max-cap", type=int, default=64,
-                        help="Never probe above this many slots (default 64)")
+    find_p.add_argument("--max-cap", type=int, default=8,
+                        help="Never probe above this many slots (default 8)")
     find_p.add_argument("--probe-tokens", type=int, default=None,
                         help="Prompt length per probe request in tokens "
                              "(default: target ctx-per-slot)")
@@ -448,6 +452,7 @@ def _run_pipeline(args, model_spec: str) -> None:
                 fail_on_error=args.fail_on_error,
                 max_tokens=args.max_tokens,
                 bfcl_max_tokens=args.bfcl_max_tokens,
+                bfcl_max_steps=args.bfcl_max_steps,
                 no_fc_model=args.no_fc_model,
                 bfcl_subsets=args.bfcl_subsets,
                 http_logs=args.http_logs,
@@ -631,6 +636,7 @@ def cmd_eval(args) -> int:
             fail_on_error=args.fail_on_error,
             max_tokens=args.max_tokens,
             bfcl_max_tokens=args.bfcl_max_tokens,
+            bfcl_max_steps=args.bfcl_max_steps,
             no_fc_model=args.no_fc_model,
             bfcl_subsets=args.bfcl_subsets,
             http_logs=args.http_logs,
