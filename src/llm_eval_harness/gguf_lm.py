@@ -1,8 +1,12 @@
 #!/usr/bin/env python
-"""gguf_lm.py: run lm-eval-harness loglikelihood tasks locally on a GGUF file.
+"""gguf_lm.py: run lm-eval-harness loglikelihood tasks locally on a GGUF file
+through lm-eval's HFLM (transformers GGUF support).
 
-The target GGUF is loaded directly as a transformers
-``PreTrainedModel`` and handed to lm-eval's HFLM.
+This is the optional legacy path, selected with ``--lm-backend hflm``: the
+target GGUF is loaded directly as a transformers ``PreTrainedModel`` and
+handed to lm-eval's HFLM. The default path scores the GGUF with llama.cpp
+directly instead (see llama_cpp_lm.py).
+
 HFLM scores whole requests in batched forward passes on the GPU, with
 ``batch_size="auto"`` probing the largest batch that fits in VRAM.
 

@@ -8,9 +8,10 @@ Two engines are used, chosen per task:
         mmlu (replaces mmlu_redux, which lm-eval does not support for
         loglikelihood), arc_challenge, hellaswag, winogrande,
         truthfulqa_mc2 (replaces truthful_qa)
-    These run locally on the target GGUF through lm-eval's HFLM in batched
-    GPU forward passes (see gguf_lm.py), driven by the unified CLI before
-    the server is started — there is no server-based lm-eval path.
+    These run locally on the target GGUF (llama.cpp backend by default,
+    or lm-eval's HFLM via ``--lm-backend hflm``; see llama_cpp_lm.py and
+    gguf_lm.py), driven by the unified CLI before the server is started —
+    there is no server-based lm-eval path.
 
   * EvalScope (generation-based protocols, via the server API):
         gsm8k, ifeval, mt_bench, bfcl_v3 (function calling; needs the
@@ -45,7 +46,8 @@ from .config import PROJECT_ROOT
 DEFAULT_OUTPUT_DIR = PROJECT_ROOT / "results"
 
 # Tasks run through lm-eval-harness on the local GGUF (loglikelihood
-# scoring; driven by the CLI via gguf_lm.py, not through this module).
+# scoring; driven by the CLI via llama_cpp_lm.py / gguf_lm.py, not
+# through this module).
 LM_EVAL_TASKS = [
     "mmlu", "arc_challenge", "hellaswag", "winogrande", "truthfulqa_mc2",
 ]
@@ -117,7 +119,8 @@ def check_server(base_url, api_key, needed_ids):
 
 
 # ---------------------------------------------------------------------------
-# lm-eval helpers (used by the local GGUF backend in gguf_lm.py)
+# lm-eval helpers (used by the local GGUF backends in gguf_lm.py /
+# llama_cpp_lm.py)
 # ---------------------------------------------------------------------------
 
 def lm_eval_scores(results, task):
@@ -363,8 +366,7 @@ def run_suite(
     """Run the generation benchmark suite against a running router server.
 
     Only EvalScope (generation) tasks can be run here — the lm-eval
-    loglikelihood tasks run locally on the GGUF via gguf_lm.py (driven by
-    the CLI). All model references use the real router model ids (not
+    loglikelihood tasks run locally on the GGUF (driven by the CLI). All model references use the real router model ids (not
     "target"/"judge"). ``alias`` is the human-readable model name used for
     the results subdirectory (default: ./results/<alias>) and in the
     unified report; it defaults to ``model_id``. ``concurrency`` is the

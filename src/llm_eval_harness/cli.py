@@ -3,7 +3,8 @@
 
 Subcommands:
     run    Download models, run the lm-eval loglikelihood tasks on the local
-           GGUF, start the router server, run the generation evals against
+           GGUF (llama.cpp backend by default, HFLM via --lm-backend hflm),
+           start the router server, run the generation evals against
            it, then stop the server. (The full pipeline in one command.)
     serve  Download models and start the router server (blocks until
            Ctrl+C). Use this when you want to run evals separately.
@@ -121,9 +122,16 @@ def _add_eval_args(p: argparse.ArgumentParser) -> None:
                    help="JSON dict of lm-eval task -> num_fewshot overrides")
     p.add_argument("--http-logs", action="store_true",
                    help="Keep per-request httpx INFO logs")
+    p.add_argument("--lm-backend", default="llama-cpp",
+                   choices=["llama-cpp", "hflm"],
+                   help="Backend for the local lm-eval loglikelihood phase: "
+                        "'llama-cpp' scores the GGUF directly with "
+                        "llama.cpp (default); 'hflm' loads it as a "
+                        "transformers model through lm-eval's HFLM")
     p.add_argument("--log-likelihood-batch-size", default="auto",
-                   help="lm-eval only: HFLM batch size for the local GGUF "
-                        "loglikelihood phase — 'auto' or an int (default auto)")
+                   help="hflm backend only: HFLM batch size for the local "
+                        "GGUF loglikelihood phase — 'auto' or an int "
+                        "(default auto)")
 
 
 def build_parser() -> argparse.ArgumentParser:
@@ -165,6 +173,11 @@ def build_parser() -> argparse.ArgumentParser:
     eval_p.add_argument("--target-slots", type=int, default=4,
                         help="Slots the server runs the target model with; "
                              "used as the eval concurrency (default 4)")
+    eval_p.add_argument("--target-ctx-per-slot", type=int, default=32768,
+                        help="Context per slot the server runs the target "
+                             "model with; caps the local llama-cpp "
+                             "loglikelihood backend's context size "
+                             "(default 32768)")
     eval_p.add_argument("--judge-slots", type=int, default=2,
                         help="Slots the server runs the judge model with; "
                              "used as the eval concurrency for the mt_bench "
@@ -258,11 +271,17 @@ def _build_config(args) -> HarnessConfig:
 # Subcommand handlers
 # ---------------------------------------------------------------------------
 
-def _run_local_lm_phase(args, lm_tasks, target_gguf, output_dir) -> None:
-    """Run the lm-eval loglikelihood tasks locally on the GGUF (HFLM).
+def _run_local_lm_phase(args, lm_tasks, target_gguf, output_dir,
+                        n_gpu_layers=None, max_length=None) -> None:
+    """Run the lm-eval loglikelihood tasks locally on the GGUF.
 
-    The model is loaded, evaluated and unloaded (VRAM freed) inside this
-    call, before any server is started.
+    Backend is chosen by ``--lm-backend``: ``llama-cpp`` (default) scores
+    the GGUF directly with llama.cpp; ``hflm`` loads it as a transformers
+    model through lm-eval's HFLM. In both cases the model is loaded,
+    evaluated and unloaded (memory freed) inside this call, before any
+    server is started. ``max_length`` caps the llama-cpp backend's context
+    size (request truncation bound; llama.cpp contexts, including the
+    n_parallel probe's, are never sized above it).
     """
     if not lm_tasks:
         return
@@ -270,22 +289,38 @@ def _run_local_lm_phase(args, lm_tasks, target_gguf, output_dir) -> None:
         print("ERROR: the lm-eval loglikelihood tasks need the local GGUF "
               "file; pass --target-gguf.", file=sys.stderr)
         raise SystemExit(1)
-    from .gguf_lm import run_lm_eval_tasks_gguf
-
     fewshot = dict(DEFAULT_FEWSHOT)
     fewshot.update(json.loads(args.fewshot))
-    batch_size = args.log_likelihood_batch_size
-    if isinstance(batch_size, str) and batch_size.isdigit():
-        batch_size = int(batch_size)
-    print(f"\n== lm-eval loglikelihood tasks on local GGUF: {target_gguf} ==")
-    run_lm_eval_tasks_gguf(
-        tasks=lm_tasks,
-        gguf_path=target_gguf,
-        fewshot_map=fewshot,
-        limit=args.limit,
-        output_dir=output_dir,
-        batch_size=batch_size,
-    )
+    if args.lm_backend == "hflm":
+        from .gguf_lm import run_lm_eval_tasks_gguf
+
+        batch_size = args.log_likelihood_batch_size
+        if isinstance(batch_size, str) and batch_size.isdigit():
+            batch_size = int(batch_size)
+        print(f"\n== lm-eval loglikelihood tasks on local GGUF "
+              f"(HFLM backend): {target_gguf} ==")
+        run_lm_eval_tasks_gguf(
+            tasks=lm_tasks,
+            gguf_path=target_gguf,
+            fewshot_map=fewshot,
+            limit=args.limit,
+            output_dir=output_dir,
+            batch_size=batch_size,
+        )
+    else:
+        from .llama_cpp_lm import run_lm_eval_tasks_llama_cpp
+
+        print(f"\n== lm-eval loglikelihood tasks on local GGUF "
+              f"(llama.cpp backend): {target_gguf} ==")
+        run_lm_eval_tasks_llama_cpp(
+            tasks=lm_tasks,
+            gguf_path=target_gguf,
+            fewshot_map=fewshot,
+            limit=args.limit,
+            output_dir=output_dir,
+            max_length=max_length,
+            n_gpu_layers=n_gpu_layers,
+        )
 
 
 def _write_report(output_dir, model_id, alias) -> None:
@@ -351,8 +386,12 @@ def cmd_run(args) -> int:
     lm_tasks, es_tasks = split_datasets(args.datasets)
 
     # Step 2 (optional): loglikelihood tasks on the local GGUF model, before
-    # the server is started, so the transformers model's VRAM is released again.
-    _run_local_lm_phase(args, lm_tasks, target_local, output_dir)
+    # the server is started, so the backend's memory is released again.
+    # Cap the llama-cpp backend's context at the target ctx per slot (this
+    # also bounds the per-context memory its n_parallel probe allocates).
+    _run_local_lm_phase(args, lm_tasks, target_local, output_dir,
+                        n_gpu_layers=cfg.ngl,
+                        max_length=cfg.target.ctx_per_slot)
     server_tasks = es_tasks
 
     if server_tasks:
@@ -478,7 +517,8 @@ def cmd_eval(args) -> int:
         if target_gguf is not None:
             print(f"Auto-detected local GGUF for '{args.model_id}': {target_gguf}")
 
-    _run_local_lm_phase(args, lm_tasks, target_gguf, output_dir)
+    _run_local_lm_phase(args, lm_tasks, target_gguf, output_dir,
+                        max_length=args.target_ctx_per_slot)
 
     if es_tasks:
         run_suite(

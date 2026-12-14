@@ -16,7 +16,8 @@ dependencies = [
     "requests",
     "tqdm",
     "accelerate",
-    "gguf"
+    "gguf",
+    "llama-cpp-python"
 ]
 
 [project.optional-dependencies]

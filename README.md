@@ -19,12 +19,20 @@ Two evaluation engines are used, chosen per task:
 | `mt_bench` | EvalScope | generation, LLM-judged |
 | `bfcl_v3` (all 17 subsets) | EvalScope | generation, function calling |
 
-The lm-eval loglikelihood tasks run **locally on the target GGUF**: it is
-loaded directly as a transformers `PreTrainedModel` and scored by lm-eval's
-HFLM in batched GPU forward passes (`batch_size="auto"`). This runs **before**
-the llama.cpp server is started; the model is then fully unloaded (all
-references dropped, GC + CUDA cache emptied) so its VRAM is free for the
-server. The generation tasks (gsm8k included — it is a generation task, not
+The lm-eval loglikelihood tasks run **locally on the target GGUF**, before
+the llama.cpp server is started, via one of two backends
+(`--lm-backend`):
+
+- `llama-cpp` (default): the GGUF is scored directly by llama.cpp through
+  llama-cpp-python — no transformers dequantization (see
+  `llama_cpp_lm.py`). Contexts are freed again afterwards so their memory
+  is available for the server.
+- `hflm`: the GGUF is loaded as a transformers `PreTrainedModel` and scored
+  by lm-eval's HFLM in batched GPU forward passes (`batch_size="auto"`;
+  see `gguf_lm.py`), then fully unloaded (all references dropped, GC +
+  CUDA cache emptied).
+
+The generation tasks (gsm8k included — it is a generation task, not
 loglikelihood) go through the server's API via EvalScope.
 
 Notes:
