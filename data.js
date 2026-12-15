@@ -1,5 +1,5 @@
 window.REPORT_DATA = {
- "generated_at": "2026-12-15 11:35:56",
+ "generated_at": "2026-12-15 11:59:44",
  "groups": [
   {
    "id": "general",
@@ -2970,11 +2970,11 @@ window.REPORT_DATA = {
   {
    "id": "unsloth__Qwen3.5-0.8B-GGUF__Q4_K_M",
    "name": "Qwen3.5-0.8B-GGUF",
-   "generated_at": "2026-12-15T01:27:19",
+   "generated_at": "2026-12-15T11:57:27",
    "groups": {
     "general": 47.66191350921689,
     "chat": 71.346,
-    "ifeval": null,
+    "ifeval": 57.63,
     "tools": 44.87
    },
    "trees": {
@@ -3667,7 +3667,61 @@ window.REPORT_DATA = {
       "desc": "MT-Bench: multi-turn dialogue benchmark, LLM-judged on a 1-10 scale (shown as %)."
      }
     ],
-    "ifeval": [],
+    "ifeval": [
+     {
+      "name": "ifeval",
+      "value": 57.63,
+      "metrics": {
+       "prompt_level_strict": 52.31,
+       "inst_level_strict": 62.949999999999996,
+       "prompt_level_loose": 55.64,
+       "inst_level_loose": 66.07
+      },
+      "children": [
+       {
+        "name": "prompt_level_strict",
+        "label": "Prompt-level strict",
+        "value": 52.31,
+        "metrics": {
+         "Prompt-level strict": 52.31
+        },
+        "children": [],
+        "desc": "IFEval: prompt-level strict accuracy."
+       },
+       {
+        "name": "inst_level_strict",
+        "label": "Instruction-level strict",
+        "value": 62.949999999999996,
+        "metrics": {
+         "Instruction-level strict": 62.949999999999996
+        },
+        "children": [],
+        "desc": "IFEval: instruction-level strict accuracy."
+       },
+       {
+        "name": "prompt_level_loose",
+        "label": "Prompt-level loose",
+        "value": 55.64,
+        "metrics": {
+         "Prompt-level loose": 55.64
+        },
+        "children": [],
+        "desc": "IFEval: prompt-level loose accuracy."
+       },
+       {
+        "name": "inst_level_loose",
+        "label": "Instruction-level loose",
+        "value": 66.07,
+        "metrics": {
+         "Instruction-level loose": 66.07
+        },
+        "children": [],
+        "desc": "IFEval: instruction-level loose accuracy."
+       }
+      ],
+      "desc": "IFEval: instruction-following with verifiable constraints (e.g. 'write at least 100 words')."
+     }
+    ],
     "tools": [
      {
       "name": "bfcl_v3",
