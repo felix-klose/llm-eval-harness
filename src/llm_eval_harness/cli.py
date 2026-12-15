@@ -145,6 +145,11 @@ def _add_eval_args(p: argparse.ArgumentParser) -> None:
                         "'llama-cpp' scores the GGUF directly with "
                         "llama.cpp (default); 'hflm' loads it as a "
                         "transformers model through lm-eval's HFLM")
+    p.add_argument("--lm-flash-attn", action=argparse.BooleanOptionalAction,
+                   default=None,
+                   help="llama-cpp backend only: use llama.cpp flash "
+                        "attention for the local loglikelihood phase "
+                        "(default: on when CUDA is available)")
     p.add_argument("--log-likelihood-batch-size", default="auto",
                    help="hflm backend only: HFLM batch size for the local "
                         "GGUF loglikelihood phase — 'auto' or an int "
@@ -338,6 +343,7 @@ def _run_local_lm_phase(args, lm_tasks, target_gguf, output_dir,
             output_dir=output_dir,
             max_length=max_length,
             n_gpu_layers=n_gpu_layers,
+            flash_attn=getattr(args, "lm_flash_attn", None),
         )
 
 

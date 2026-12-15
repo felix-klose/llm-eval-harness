@@ -144,16 +144,21 @@ must match the wheel tag, and the driver (`nvidia-smi`) must support it.
 
 Two gotchas:
 
-- The wheel index lags PyPI releases (at the time of writing its newest
-  version is 0.3.37, while PyPI has 0.3.38). With uv's default index
-  strategy the extra index takes precedence for `llama-cpp-python`, so
-  the command above installs the newest *wheel* version; pinning a
-  version newer than the newest wheel fails with a `no version` error.
+- The wheel index lags PyPI releases: at the time of writing its newest
+  version is 0.3.37, while this project pins 0.3.38 (needed for the
+  `lfm2moe` / `lfm3` architectures). **No prebuilt CUDA wheel exists
+  for the pinned version** — the source build below is the only CUDA
+  option until the index catches up.
 - The project's `pyproject.toml`/`uv.lock` reference plain PyPI, whose
-  `llama-cpp-python` package builds from source for CPU only. A full
-  environment re-sync (`uv sync` or recreating `.venv`) therefore
-  replaces the CUDA wheel with the CPU build — redo the CUDA wheel
-  install afterwards.
+  `llama-cpp-python` package builds from source for CPU only. A plain
+  `uv sync` (or recreating `.venv`) therefore replaces the CUDA build
+  with the CPU build — the GPU is then *silently* unused. Re-sync with
+  the no-binary override so `llama-cpp-python` is always compiled from
+  source with CUDA:
+
+  ```bash
+  CMAKE_ARGS="-DGGML_CUDA=on" uv sync --no-binary-package llama-cpp-python
+  ```
 
 ### Alternative: build from source with the local toolkit
 

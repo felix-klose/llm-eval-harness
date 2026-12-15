@@ -154,6 +154,15 @@ def _gpu_free_bytes() -> int | None:
     return None
 
 
+def _gpu_available() -> bool:
+    try:
+        import torch
+
+        return torch.cuda.is_available()
+    except Exception:
+        return False
+
+
 @register_model("llama-cpp", "llamacpp")
 class LlamaCppLM(TemplateLM):
     """lm-eval `LM` implemented on top of llama-cpp-python.
@@ -174,6 +183,10 @@ class LlamaCppLM(TemplateLM):
         n_threads: Number of CPU threads per context (None = llama.cpp default).
         n_gpu_layers: Layers to offload to GPU (0 = CPU only, -1 = all).
         type_k / type_v: KV cache dtype (None = llama.cpp default f16).
+        flash_attn: Use llama.cpp flash attention. ``None`` (default)
+            enables it when CUDA is available, off otherwise; ``True`` /
+            ``False`` force it. Flash attention needs an f32/f16/bf16 V
+            cache, so it overrides a quantized ``type_v``.
         n_parallel: Number of independent contexts scoring concurrently
             (1 = sequential). ``"auto"`` probes increasing worker counts on a
             sample of real requests and picks the fastest that memory
@@ -197,6 +210,7 @@ class LlamaCppLM(TemplateLM):
         n_gpu_layers: int = 0,
         type_k: int | None = None,
         type_v: int | None = None,
+        flash_attn: bool | None = None,
         n_parallel: int | str = 1,
         max_gen_toks: int = 256,
         seed: int = 1337,
@@ -226,6 +240,17 @@ class LlamaCppLM(TemplateLM):
         self._auto_workers: int | None = None  # resolved by "auto" probe
 
 
+        if flash_attn is None:
+            flash_attn = _gpu_available()
+        if flash_attn and type_v is not None:
+            eval_logger.warning(
+                "flash_attn needs an f32/f16/bf16 V cache; ignoring the "
+                "quantized type_v=%s and using llama.cpp's default.",
+                type_v,
+            )
+            type_v = None
+        self.flash_attn = flash_attn
+
         self._llama_kwargs: dict[str, Any] = dict(
             n_batch=n_batch,
             n_ubatch=n_ubatch,
@@ -234,6 +259,7 @@ class LlamaCppLM(TemplateLM):
             n_gpu_layers=n_gpu_layers,
             type_k=type_k,
             type_v=type_v,
+            flash_attn=flash_attn,
             logits_all=True,
             seed=seed,
             verbose=verbose,
@@ -677,6 +703,7 @@ def run_lm_eval_tasks_llama_cpp(
     max_length: int | None = None,
     n_gpu_layers: int | None = None,
     n_parallel: int | str = "auto",
+    flash_attn: bool | None = None,
 ) -> dict:
     """Run lm-eval loglikelihood tasks locally on a GGUF via llama.cpp.
 
@@ -692,6 +719,8 @@ def run_lm_eval_tasks_llama_cpp(
     ``n_gpu_layers`` defaults to -1 (all layers) when CUDA is available,
     0 (CPU only) otherwise. ``n_parallel`` is the concurrency of
     independent llama.cpp contexts (``"auto"`` probes; see LlamaCppLM).
+    ``flash_attn`` selects llama.cpp flash attention (``None`` = enabled
+    when CUDA is available).
 
     Returns the same plain-data summary dict as gguf_lm's runner:
     ``{"results": {task: status}, "scores": {task: [(metric, score)]},
@@ -740,6 +769,7 @@ def run_lm_eval_tasks_llama_cpp(
             max_length=max_length,
             n_gpu_layers=n_gpu_layers,
             n_parallel=n_parallel,
+            flash_attn=flash_attn,
         )
         for task in tasks:
             print(f"=== {task} (local GGUF, llama.cpp) ===")
