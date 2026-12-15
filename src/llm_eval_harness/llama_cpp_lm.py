@@ -52,6 +52,71 @@ _CTX_ROUNDING = 256  # adaptive n_ctx granularity
 _MIN_CTX = 256
 
 
+class LlamaCppTokenizer:
+    """HF-tokenizer-compatible facade over llama.cpp's own GGUF vocabulary.
+
+    Used when transformers cannot build a tokenizer from a GGUF file: its
+    GGUF integration only supports a fixed list of ``general.architecture``
+    values (currently qwen35 / qwen35moe / lfm2), and rejects newer ones
+    (lfm2moe, lfm3, ...) that llama.cpp itself already loads fine. The GGUF
+    is opened with ``vocab_only=True`` (weights are never read) and the
+    small tokenizer surface lm-eval needs is served by llama.cpp, so token
+    ids come from exactly the vocabulary the scoring backend uses.
+
+    Special-token behavior mirrors transformers' GGUF tokenizer
+    (``gguf_tokenizer_mapping``): BPE vocabularies get no post-processor,
+    so ``encode`` prepends no BOS unless the file says so via
+    ``tokenizer.ggml.add_bos_token`` (sentencepiece vocabularies default
+    to adding one); special tokens inside the text are always parsed as
+    single tokens; ``decode`` honors ``skip_special_tokens``.
+    """
+
+    def __init__(self, gguf_path):
+        from llama_cpp import Llama
+
+        self.name_or_path = str(gguf_path)
+        # vocab_only: parse the vocabulary, never touch the weights.
+        self._llama = Llama(
+            model_path=self.name_or_path, vocab_only=True, verbose=False
+        )
+        meta = self._llama._model.metadata()
+        add_bos = meta.get("tokenizer.ggml.add_bos_token")
+        if add_bos is None:
+            # transformers' GGUF integration: llama.cpp prepends BOS to a
+            # sentencepiece vocabulary unless the file says otherwise.
+            add_bos = meta.get("tokenizer.ggml.model") == "llama"
+        else:
+            add_bos = str(add_bos).strip().lower() in ("true", "1", "yes")
+        self._add_bos = bool(add_bos)
+        self.bos_token_id = self._llama.token_bos()
+        self.eos_token_id = self._llama.token_eos()
+
+    def close(self) -> None:
+        try:
+            self._llama.close()
+        except Exception:  # noqa: BLE001 - already freed
+            pass
+
+    @property
+    def vocab_size(self) -> int:
+        return self._llama.n_vocab()
+
+    def encode(self, text, add_special_tokens=None, **kwargs):
+        if add_special_tokens is None:
+            add_special_tokens = True
+        add_bos = self._add_bos and bool(add_special_tokens)
+        if isinstance(text, str):
+            text = text.encode("utf-8")
+        return self._llama.tokenize(text, add_bos=add_bos, special=True)
+
+    def decode(self, tokens, skip_special_tokens=True, **kwargs):
+        if isinstance(tokens, int):
+            tokens = [tokens]
+        return self._llama.detokenize(
+            [int(t) for t in tokens], special=not skip_special_tokens
+        ).decode("utf-8", errors="replace")
+
+
 def _round_up_ctx(n: int) -> int:
     return max(_MIN_CTX, ((n + _CTX_ROUNDING - 1) // _CTX_ROUNDING) * _CTX_ROUNDING)
 
@@ -183,9 +248,9 @@ class LlamaCppLM(TemplateLM):
         if not isinstance(tokenizer, str) and tokenizer is not None:
             from transformers import PreTrainedTokenizerBase
 
-            if not isinstance(tokenizer, PreTrainedTokenizerBase):
+            if not isinstance(tokenizer, (PreTrainedTokenizerBase, LlamaCppTokenizer)):
                 raise TypeError(
-                    "tokenizer must be a repo id, a local dir, or a "
+                    "tokenizer must be a repo id, a local dir, a "
                     f"PreTrainedTokenizerBase, got {type(tokenizer)}"
                 )
         else:
@@ -656,10 +721,19 @@ def run_lm_eval_tasks_llama_cpp(
     try:
         # The harness downloads bare GGUF files (no tokenizer sidecar
         # files), so build the tokenizer from the GGUF itself, exactly like
-        # the HFLM path in gguf_lm.py does.
+        # the HFLM path in gguf_lm.py does. transformers' GGUF integration
+        # only supports a fixed list of architectures; when it rejects the
+        # file (e.g. lfm2moe / lfm3), fall back to llama.cpp's own
+        # tokenizer, built from the same vocabulary the scoring backend
+        # uses.
         from transformers import AutoTokenizer
 
-        tokenizer = AutoTokenizer.from_pretrained(".", gguf_file=str(gguf_path))
+        try:
+            tokenizer = AutoTokenizer.from_pretrained(".", gguf_file=str(gguf_path))
+        except ValueError as e:
+            print(f"[!] transformers could not build a tokenizer from the GGUF "
+                  f"({e})\n    falling back to llama.cpp's own tokenizer")
+            tokenizer = LlamaCppTokenizer(gguf_path)
         lm = LlamaCppLM(
             model_path=str(gguf_path),
             tokenizer=tokenizer,
@@ -702,6 +776,8 @@ def run_lm_eval_tasks_llama_cpp(
         # available for the llama.cpp server that runs generation next.
         if lm is not None:
             lm.close()
+        if isinstance(tokenizer, LlamaCppTokenizer):
+            tokenizer.close()
 
     print("\n================ lm-eval scores (local GGUF backend) ================")
     print(f"  {'task':<18} {'metric':<28} score")
