@@ -1,6 +1,6 @@
 {
   "model_id": "unsloth__Qwen3.5-0.8B-GGUF__Q4_K_M",
-  "generated_at": "2026-12-15T01:27:19",
+  "generated_at": "2026-12-15T11:57:27",
   "benchmarks": {
     "arc_challenge": {
       "name": "arc_challenge",
@@ -998,6 +998,72 @@
         }
       },
       "source": "20261214_225557/reports/unsloth_Qwen3.5-0.8B-GGUF_Q4_K_M/bfcl_v3.json"
+    },
+    "ifeval": {
+      "name": "ifeval",
+      "engine": "evalscope",
+      "metrics": {
+        "prompt_level_strict": {
+          "score": 0.5231,
+          "num": 541,
+          "macro_score": 0.5231,
+          "aggregation": "mean"
+        },
+        "inst_level_strict": {
+          "score": 0.6295,
+          "num": 834,
+          "macro_score": 0.6295,
+          "aggregation": "weighted_mean"
+        },
+        "prompt_level_loose": {
+          "score": 0.5564,
+          "num": 541,
+          "macro_score": 0.5564,
+          "aggregation": "mean"
+        },
+        "inst_level_loose": {
+          "score": 0.6607,
+          "num": 834,
+          "macro_score": 0.6607,
+          "aggregation": "weighted_mean"
+        }
+      },
+      "sample_len": 541,
+      "subtasks": {
+        "default": {
+          "name": "default",
+          "metrics": {
+            "prompt_level_strict": {
+              "score": 0.5231,
+              "num": 541
+            },
+            "inst_level_strict": {
+              "score": 0.6295,
+              "num": 834
+            },
+            "prompt_level_loose": {
+              "score": 0.5564,
+              "num": 541
+            },
+            "inst_level_loose": {
+              "score": 0.6607,
+              "num": 834
+            }
+          },
+          "subtasks": {
+            "default": {
+              "name": "default",
+              "metrics": {
+                "inst_level_loose": {
+                  "score": 0.6607,
+                  "num": 834
+                }
+              }
+            }
+          }
+        }
+      },
+      "source": "20261215_114134/reports/unsloth_Qwen3.5-0.8B-GGUF_Q4_K_M/ifeval.json"
     }
   },
   "alias": "Qwen3.5-0.8B-GGUF"
