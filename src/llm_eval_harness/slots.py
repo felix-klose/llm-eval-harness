@@ -248,13 +248,22 @@ def _build_probe_prompt(tokens: int, gguf_path: Path | None = None) -> str:
     when the GGUF is known the per-repetition cost is measured with its own
     tokenizer. The 10% headroom keeps the chat template + completion tokens
     inside the slot's context window.
+
+    The tokenizer is llama.cpp's own GGUF vocabulary (vocab_only load,
+    weights never read), not transformers' GGUF integration: the latter
+    only supports a fixed list of ``general.architecture`` values and
+    rejects newer ones (lfm2moe, lfm3, ...) that the server loads fine.
     """
     target = max(1, int(tokens * 0.9))
     if gguf_path is None:
         return f"{_PROMPT_WORD} " * target
-    from transformers import AutoTokenizer
-    tok = AutoTokenizer.from_pretrained(".", gguf_file=str(gguf_path))
-    sample = tok(f"{_PROMPT_WORD} " * 1000)["input_ids"]
+    from .llama_cpp_lm import LlamaCppTokenizer
+
+    tok = LlamaCppTokenizer(gguf_path)
+    try:
+        sample = tok.encode(f"{_PROMPT_WORD} " * 1000, add_special_tokens=False)
+    finally:
+        tok.close()
     per_rep = max(1e-6, len(sample) / 1000)
     return f"{_PROMPT_WORD} " * max(1, int(target / per_rep))
 
