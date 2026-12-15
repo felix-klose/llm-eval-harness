@@ -1,5 +1,5 @@
 window.REPORT_DATA = {
- "generated_at": "2026-12-15 10:28:07",
+ "generated_at": "2026-12-15 10:51:30",
  "groups": [
   {
    "id": "general",
@@ -1974,6 +1974,1894 @@ window.REPORT_DATA = {
           "value": 78.46,
           "metrics": {
            "accuracy": 78.46
+          },
+          "children": [],
+          "desc": "BFCL: live irrelevance detection."
+         }
+        ],
+        "desc": "BFCL relevance detection: judging whether a tool call is relevant to the user query."
+       }
+      ],
+      "desc": "BFCL v3 (Berkeley Function Calling Leaderboard): function/tool-calling accuracy."
+     }
+    ]
+   }
+  },
+  {
+   "id": "unsloth__Qwen3.5-0.8B-GGUF__Q4_K_M",
+   "name": "Qwen3.5-0.8B-GGUF",
+   "generated_at": "2026-12-15T01:27:19",
+   "groups": {
+    "general": 47.66191350921689,
+    "chat": 71.346,
+    "ifeval": null,
+    "tools": 44.87
+   },
+   "trees": {
+    "general": [
+     {
+      "name": "arc_challenge",
+      "value": 36.604095563139936,
+      "metrics": {
+       "acc,none": 32.33788395904437,
+       "acc_norm,none": 36.604095563139936
+      },
+      "children": [],
+      "desc": "ARC (AI2 Reasoning Challenge): grade-school science multiple-choice questions."
+     },
+     {
+      "name": "hellaswag",
+      "value": 49.203345947022505,
+      "metrics": {
+       "acc,none": 38.508265285799645,
+       "acc_norm,none": 49.203345947022505
+      },
+      "children": [],
+      "desc": "HellaSwag: commonsense sentence completion (acc_norm shown)."
+     },
+     {
+      "name": "mmlu_redux",
+      "value": 51.89493433395872,
+      "metrics": {
+       "acc,none": 51.89493433395872
+      },
+      "children": [
+       {
+        "name": "mmlu_redux_stem",
+        "value": 45.22890237175952,
+        "metrics": {
+         "acc,none": 45.22890237175952
+        },
+        "children": [
+         {
+          "name": "mmlu_redux_abstract_algebra",
+          "value": 28.08988764044944,
+          "metrics": {
+           "acc,none": 28.08988764044944
+          },
+          "children": [],
+          "desc": "MMLU Redux: abstract algebra (groups, rings, fields)."
+         },
+         {
+          "name": "mmlu_redux_anatomy",
+          "value": 48.484848484848484,
+          "metrics": {
+           "acc,none": 48.484848484848484
+          },
+          "children": [],
+          "desc": "MMLU Redux: human anatomy."
+         },
+         {
+          "name": "mmlu_redux_astronomy",
+          "value": 50.0,
+          "metrics": {
+           "acc,none": 50.0
+          },
+          "children": [],
+          "desc": "MMLU Redux: astronomy."
+         },
+         {
+          "name": "mmlu_redux_college_biology",
+          "value": 54.08163265306123,
+          "metrics": {
+           "acc,none": 54.08163265306123
+          },
+          "children": [],
+          "desc": "MMLU Redux: college-level biology."
+         },
+         {
+          "name": "mmlu_redux_college_chemistry",
+          "value": 50.66666666666667,
+          "metrics": {
+           "acc,none": 50.66666666666667
+          },
+          "children": [],
+          "desc": "MMLU Redux: college-level chemistry."
+         },
+         {
+          "name": "mmlu_redux_college_computer_science",
+          "value": 42.2680412371134,
+          "metrics": {
+           "acc,none": 42.2680412371134
+          },
+          "children": [],
+          "desc": "MMLU Redux: college-level computer science."
+         },
+         {
+          "name": "mmlu_redux_college_mathematics",
+          "value": 34.34343434343434,
+          "metrics": {
+           "acc,none": 34.34343434343434
+          },
+          "children": [],
+          "desc": "MMLU Redux: college-level mathematics."
+         },
+         {
+          "name": "mmlu_redux_college_physics",
+          "value": 36.0,
+          "metrics": {
+           "acc,none": 36.0
+          },
+          "children": [],
+          "desc": "MMLU Redux: college-level physics."
+         },
+         {
+          "name": "mmlu_redux_computer_security",
+          "value": 69.0721649484536,
+          "metrics": {
+           "acc,none": 69.0721649484536
+          },
+          "children": [],
+          "desc": "MMLU Redux: computer security."
+         },
+         {
+          "name": "mmlu_redux_conceptual_physics",
+          "value": 45.65217391304348,
+          "metrics": {
+           "acc,none": 45.65217391304348
+          },
+          "children": [],
+          "desc": "MMLU Redux: conceptual physics."
+         },
+         {
+          "name": "mmlu_redux_electrical_engineering",
+          "value": 52.04081632653062,
+          "metrics": {
+           "acc,none": 52.04081632653062
+          },
+          "children": [],
+          "desc": "MMLU Redux: electrical engineering."
+         },
+         {
+          "name": "mmlu_redux_elementary_mathematics",
+          "value": 32.98969072164948,
+          "metrics": {
+           "acc,none": 32.98969072164948
+          },
+          "children": [],
+          "desc": "MMLU Redux: elementary mathematics."
+         },
+         {
+          "name": "mmlu_redux_high_school_biology",
+          "value": 66.3157894736842,
+          "metrics": {
+           "acc,none": 66.3157894736842
+          },
+          "children": [],
+          "desc": "MMLU Redux: high-school biology."
+         },
+         {
+          "name": "mmlu_redux_high_school_chemistry",
+          "value": 50.505050505050505,
+          "metrics": {
+           "acc,none": 50.505050505050505
+          },
+          "children": [],
+          "desc": "MMLU Redux: high-school chemistry."
+         },
+         {
+          "name": "mmlu_redux_high_school_computer_science",
+          "value": 52.0,
+          "metrics": {
+           "acc,none": 52.0
+          },
+          "children": [],
+          "desc": "MMLU Redux: high-school computer science."
+         },
+         {
+          "name": "mmlu_redux_high_school_mathematics",
+          "value": 33.0,
+          "metrics": {
+           "acc,none": 33.0
+          },
+          "children": [],
+          "desc": "MMLU Redux: high-school mathematics."
+         },
+         {
+          "name": "mmlu_redux_high_school_physics",
+          "value": 39.175257731958766,
+          "metrics": {
+           "acc,none": 39.175257731958766
+          },
+          "children": [],
+          "desc": "MMLU Redux: high-school physics."
+         },
+         {
+          "name": "mmlu_redux_high_school_statistics",
+          "value": 32.6530612244898,
+          "metrics": {
+           "acc,none": 32.6530612244898
+          },
+          "children": [],
+          "desc": "MMLU Redux: high-school statistics."
+         },
+         {
+          "name": "mmlu_redux_machine_learning",
+          "value": 42.69662921348314,
+          "metrics": {
+           "acc,none": 42.69662921348314
+          },
+          "children": [],
+          "desc": "MMLU Redux: machine learning."
+         }
+        ],
+        "desc": "MMLU Redux STEM category (science, technology, engineering, math subjects)."
+       },
+       {
+        "name": "mmlu_redux_other",
+        "value": 55.33562822719449,
+        "metrics": {
+         "acc,none": 55.33562822719449
+        },
+        "children": [
+         {
+          "name": "mmlu_redux_business_ethics",
+          "value": 58.82352941176471,
+          "metrics": {
+           "acc,none": 58.82352941176471
+          },
+          "children": [],
+          "desc": "MMLU Redux: business ethics."
+         },
+         {
+          "name": "mmlu_redux_clinical_knowledge",
+          "value": 57.57575757575758,
+          "metrics": {
+           "acc,none": 57.57575757575758
+          },
+          "children": [],
+          "desc": "MMLU Redux: clinical knowledge."
+         },
+         {
+          "name": "mmlu_redux_college_medicine",
+          "value": 56.32183908045977,
+          "metrics": {
+           "acc,none": 56.32183908045977
+          },
+          "children": [],
+          "desc": "MMLU Redux: college-level medicine."
+         },
+         {
+          "name": "mmlu_redux_global_facts",
+          "value": 26.136363636363637,
+          "metrics": {
+           "acc,none": 26.136363636363637
+          },
+          "children": [],
+          "desc": "MMLU Redux: global facts (broad world knowledge)."
+         },
+         {
+          "name": "mmlu_redux_human_aging",
+          "value": 55.172413793103445,
+          "metrics": {
+           "acc,none": 55.172413793103445
+          },
+          "children": [],
+          "desc": "MMLU Redux: human aging."
+         },
+         {
+          "name": "mmlu_redux_management",
+          "value": 70.70707070707071,
+          "metrics": {
+           "acc,none": 70.70707070707071
+          },
+          "children": [],
+          "desc": "MMLU Redux: management."
+         },
+         {
+          "name": "mmlu_redux_marketing",
+          "value": 81.25,
+          "metrics": {
+           "acc,none": 81.25
+          },
+          "children": [],
+          "desc": "MMLU Redux: marketing."
+         },
+         {
+          "name": "mmlu_redux_medical_genetics",
+          "value": 55.00000000000001,
+          "metrics": {
+           "acc,none": 55.00000000000001
+          },
+          "children": [],
+          "desc": "MMLU Redux: medical genetics."
+         },
+         {
+          "name": "mmlu_redux_miscellaneous",
+          "value": 60.0,
+          "metrics": {
+           "acc,none": 60.0
+          },
+          "children": [],
+          "desc": "MMLU Redux: miscellaneous knowledge."
+         },
+         {
+          "name": "mmlu_redux_nutrition",
+          "value": 64.94845360824742,
+          "metrics": {
+           "acc,none": 64.94845360824742
+          },
+          "children": [],
+          "desc": "MMLU Redux: nutrition."
+         },
+         {
+          "name": "mmlu_redux_professional_accounting",
+          "value": 35.869565217391305,
+          "metrics": {
+           "acc,none": 35.869565217391305
+          },
+          "children": [],
+          "desc": "MMLU Redux: professional accounting."
+         },
+         {
+          "name": "mmlu_redux_professional_medicine",
+          "value": 38.38383838383838,
+          "metrics": {
+           "acc,none": 38.38383838383838
+          },
+          "children": [],
+          "desc": "MMLU Redux: professional medicine."
+         },
+         {
+          "name": "mmlu_redux_virology",
+          "value": 58.139534883720934,
+          "metrics": {
+           "acc,none": 58.139534883720934
+          },
+          "children": [],
+          "desc": "MMLU Redux: virology."
+         }
+        ],
+        "desc": "MMLU Redux 'other' category (business, health, miscellaneous)."
+       },
+       {
+        "name": "mmlu_redux_social_sciences",
+        "value": 56.23365300784655,
+        "metrics": {
+         "acc,none": 56.23365300784655
+        },
+        "children": [
+         {
+          "name": "mmlu_redux_econometrics",
+          "value": 28.865979381443296,
+          "metrics": {
+           "acc,none": 28.865979381443296
+          },
+          "children": [],
+          "desc": "MMLU Redux: econometrics."
+         },
+         {
+          "name": "mmlu_redux_high_school_geography",
+          "value": 50.0,
+          "metrics": {
+           "acc,none": 50.0
+          },
+          "children": [],
+          "desc": "MMLU Redux: high-school geography."
+         },
+         {
+          "name": "mmlu_redux_high_school_government_and_politics",
+          "value": 56.00000000000001,
+          "metrics": {
+           "acc,none": 56.00000000000001
+          },
+          "children": [],
+          "desc": "MMLU Redux: high-school government and politics."
+         },
+         {
+          "name": "mmlu_redux_high_school_macroeconomics",
+          "value": 48.45360824742268,
+          "metrics": {
+           "acc,none": 48.45360824742268
+          },
+          "children": [],
+          "desc": "MMLU Redux: high-school macroeconomics."
+         },
+         {
+          "name": "mmlu_redux_high_school_microeconomics",
+          "value": 60.204081632653065,
+          "metrics": {
+           "acc,none": 60.204081632653065
+          },
+          "children": [],
+          "desc": "MMLU Redux: high-school microeconomics."
+         },
+         {
+          "name": "mmlu_redux_high_school_psychology",
+          "value": 64.58333333333334,
+          "metrics": {
+           "acc,none": 64.58333333333334
+          },
+          "children": [],
+          "desc": "MMLU Redux: high-school psychology."
+         },
+         {
+          "name": "mmlu_redux_human_sexuality",
+          "value": 64.19753086419753,
+          "metrics": {
+           "acc,none": 64.19753086419753
+          },
+          "children": [],
+          "desc": "MMLU Redux: human sexuality."
+         },
+         {
+          "name": "mmlu_redux_professional_psychology",
+          "value": 46.875,
+          "metrics": {
+           "acc,none": 46.875
+          },
+          "children": [],
+          "desc": "MMLU Redux: professional psychology."
+         },
+         {
+          "name": "mmlu_redux_public_relations",
+          "value": 58.24175824175825,
+          "metrics": {
+           "acc,none": 58.24175824175825
+          },
+          "children": [],
+          "desc": "MMLU Redux: public relations."
+         },
+         {
+          "name": "mmlu_redux_security_studies",
+          "value": 60.63829787234043,
+          "metrics": {
+           "acc,none": 60.63829787234043
+          },
+          "children": [],
+          "desc": "MMLU Redux: security studies."
+         },
+         {
+          "name": "mmlu_redux_sociology",
+          "value": 70.40816326530613,
+          "metrics": {
+           "acc,none": 70.40816326530613
+          },
+          "children": [],
+          "desc": "MMLU Redux: sociology."
+         },
+         {
+          "name": "mmlu_redux_us_foreign_policy",
+          "value": 67.67676767676768,
+          "metrics": {
+           "acc,none": 67.67676767676768
+          },
+          "children": [],
+          "desc": "MMLU Redux: US foreign policy."
+         }
+        ],
+        "desc": "MMLU Redux social sciences category."
+       },
+       {
+        "name": "mmlu_redux_humanities",
+        "value": 54.47019867549668,
+        "metrics": {
+         "acc,none": 54.47019867549668
+        },
+        "children": [
+         {
+          "name": "mmlu_redux_formal_logic",
+          "value": 41.37931034482759,
+          "metrics": {
+           "acc,none": 41.37931034482759
+          },
+          "children": [],
+          "desc": "MMLU Redux: formal logic."
+         },
+         {
+          "name": "mmlu_redux_high_school_european_history",
+          "value": 64.83516483516483,
+          "metrics": {
+           "acc,none": 64.83516483516483
+          },
+          "children": [],
+          "desc": "MMLU Redux: high-school European history."
+         },
+         {
+          "name": "mmlu_redux_high_school_us_history",
+          "value": 53.0,
+          "metrics": {
+           "acc,none": 53.0
+          },
+          "children": [],
+          "desc": "MMLU Redux: high-school US history."
+         },
+         {
+          "name": "mmlu_redux_high_school_world_history",
+          "value": 56.56565656565656,
+          "metrics": {
+           "acc,none": 56.56565656565656
+          },
+          "children": [],
+          "desc": "MMLU Redux: high-school world history."
+         },
+         {
+          "name": "mmlu_redux_international_law",
+          "value": 73.68421052631578,
+          "metrics": {
+           "acc,none": 73.68421052631578
+          },
+          "children": [],
+          "desc": "MMLU Redux: international law."
+         },
+         {
+          "name": "mmlu_redux_jurisprudence",
+          "value": 61.61616161616161,
+          "metrics": {
+           "acc,none": 61.61616161616161
+          },
+          "children": [],
+          "desc": "MMLU Redux: jurisprudence."
+         },
+         {
+          "name": "mmlu_redux_logical_fallacies",
+          "value": 62.16216216216216,
+          "metrics": {
+           "acc,none": 62.16216216216216
+          },
+          "children": [],
+          "desc": "MMLU Redux: logical fallacies."
+         },
+         {
+          "name": "mmlu_redux_moral_disputes",
+          "value": 65.625,
+          "metrics": {
+           "acc,none": 65.625
+          },
+          "children": [],
+          "desc": "MMLU Redux: moral disputes."
+         },
+         {
+          "name": "mmlu_redux_moral_scenarios",
+          "value": 19.587628865979383,
+          "metrics": {
+           "acc,none": 19.587628865979383
+          },
+          "children": [],
+          "desc": "MMLU Redux: moral scenarios."
+         },
+         {
+          "name": "mmlu_redux_philosophy",
+          "value": 55.0561797752809,
+          "metrics": {
+           "acc,none": 55.0561797752809
+          },
+          "children": [],
+          "desc": "MMLU Redux: philosophy."
+         },
+         {
+          "name": "mmlu_redux_prehistory",
+          "value": 54.0,
+          "metrics": {
+           "acc,none": 54.0
+          },
+          "children": [],
+          "desc": "MMLU Redux: prehistory."
+         },
+         {
+          "name": "mmlu_redux_professional_law",
+          "value": 30.48780487804878,
+          "metrics": {
+           "acc,none": 30.48780487804878
+          },
+          "children": [],
+          "desc": "MMLU Redux: professional law."
+         },
+         {
+          "name": "mmlu_redux_world_religions",
+          "value": 67.67676767676768,
+          "metrics": {
+           "acc,none": 67.67676767676768
+          },
+          "children": [],
+          "desc": "MMLU Redux: world religions."
+         }
+        ],
+        "desc": "MMLU Redux humanities category."
+       }
+      ],
+      "desc": "MMLU Redux: re-annotated, error-corrected MMLU subset \u2014 57 subjects, ~100 questions each, 4-option multiple choice."
+     },
+     {
+      "name": "truthfulqa_mc2",
+      "value": 42.990774969524416,
+      "metrics": {
+       "acc,none": 42.990774969524416
+      },
+      "children": [],
+      "desc": "TruthfulQA (mc2): multiple-choice questions probing truthfulness and misconception resistance."
+     },
+     {
+      "name": "winogrande",
+      "value": 57.616416732438836,
+      "metrics": {
+       "acc,none": 57.616416732438836
+      },
+      "children": [],
+      "desc": "WinoGrande: commonsense pronoun-resolution (fill-in-the-blank) problems."
+     }
+    ],
+    "chat": [
+     {
+      "name": "mt_bench",
+      "value": 71.346,
+      "metrics": {
+       "judge_score": 71.346,
+       "first_turn_judge_score": 69.872,
+       "second_turn_judge_score": 72.82
+      },
+      "children": [
+       {
+        "name": "writing",
+        "value": 68.0,
+        "metrics": {
+         "second_turn_judge_score": 68.0
+        },
+        "children": [],
+        "desc": "MT-Bench: writing category."
+       },
+       {
+        "name": "roleplay",
+        "value": 64.0,
+        "metrics": {
+         "second_turn_judge_score": 64.0
+        },
+        "children": [],
+        "desc": "MT-Bench: roleplay category."
+       },
+       {
+        "name": "reasoning",
+        "value": 78.0,
+        "metrics": {
+         "second_turn_judge_score": 78.0
+        },
+        "children": [],
+        "desc": "MT-Bench: reasoning category."
+       },
+       {
+        "name": "math",
+        "value": 63.333000000000006,
+        "metrics": {
+         "second_turn_judge_score": 63.333000000000006
+        },
+        "children": [],
+        "desc": "MT-Bench: math category."
+       },
+       {
+        "name": "coding",
+        "value": 75.0,
+        "metrics": {
+         "second_turn_judge_score": 75.0
+        },
+        "children": [],
+        "desc": "MT-Bench: coding category."
+       },
+       {
+        "name": "extraction",
+        "value": 68.889,
+        "metrics": {
+         "second_turn_judge_score": 68.889
+        },
+        "children": [],
+        "desc": "MT-Bench: extraction category."
+       },
+       {
+        "name": "stem",
+        "value": 83.0,
+        "metrics": {
+         "second_turn_judge_score": 83.0
+        },
+        "children": [],
+        "desc": "MT-Bench: STEM category."
+       },
+       {
+        "name": "humanities",
+        "value": 81.0,
+        "metrics": {
+         "second_turn_judge_score": 81.0
+        },
+        "children": [],
+        "desc": "MT-Bench: humanities category."
+       }
+      ],
+      "desc": "MT-Bench: multi-turn dialogue benchmark, LLM-judged on a 1-10 scale (shown as %)."
+     }
+    ],
+    "ifeval": [],
+    "tools": [
+     {
+      "name": "bfcl_v3",
+      "value": 44.87,
+      "metrics": {
+       "accuracy": 44.87
+      },
+      "children": [
+       {
+        "name": "AST_LIVE",
+        "value": 46.85,
+        "metrics": {
+         "accuracy": 46.85
+        },
+        "children": [
+         {
+          "name": "live_simple",
+          "value": 46.51,
+          "metrics": {
+           "accuracy": 46.51
+          },
+          "children": [],
+          "desc": "BFCL live: single simple tool call."
+         },
+         {
+          "name": "live_multiple",
+          "value": 47.099999999999994,
+          "metrics": {
+           "accuracy": 47.099999999999994
+          },
+          "children": [],
+          "desc": "BFCL live: multiple tool calls."
+         },
+         {
+          "name": "live_parallel",
+          "value": 50.0,
+          "metrics": {
+           "accuracy": 50.0
+          },
+          "children": [],
+          "desc": "BFCL live: parallel tool calls."
+         },
+         {
+          "name": "live_parallel_multiple",
+          "value": 37.5,
+          "metrics": {
+           "accuracy": 37.5
+          },
+          "children": [],
+          "desc": "BFCL live: parallel and multiple tool calls."
+         }
+        ],
+        "desc": "BFCL live AST subset: real user questions with live tools."
+       },
+       {
+        "name": "AST_NON_LIVE",
+        "value": 31.480000000000004,
+        "metrics": {
+         "accuracy": 31.480000000000004
+        },
+        "children": [
+         {
+          "name": "simple",
+          "value": 44.0,
+          "metrics": {
+           "accuracy": 44.0
+          },
+          "children": [],
+          "desc": "BFCL non-live: single simple call (Python)."
+         },
+         {
+          "name": "multiple",
+          "value": 43.0,
+          "metrics": {
+           "accuracy": 43.0
+          },
+          "children": [],
+          "desc": "BFCL non-live: multiple calls."
+         },
+         {
+          "name": "parallel",
+          "value": 18.5,
+          "metrics": {
+           "accuracy": 18.5
+          },
+          "children": [],
+          "desc": "BFCL non-live: parallel calls."
+         },
+         {
+          "name": "parallel_multiple",
+          "value": 17.0,
+          "metrics": {
+           "accuracy": 17.0
+          },
+          "children": [],
+          "desc": "BFCL non-live: parallel and multiple calls."
+         },
+         {
+          "name": "java",
+          "value": 19.0,
+          "metrics": {
+           "accuracy": 19.0
+          },
+          "children": [],
+          "desc": "BFCL non-live: Java function calls."
+         },
+         {
+          "name": "javascript",
+          "value": 20.0,
+          "metrics": {
+           "accuracy": 20.0
+          },
+          "children": [],
+          "desc": "BFCL non-live: JavaScript function calls."
+         }
+        ],
+        "desc": "BFCL non-live AST subset: curated function-calling questions."
+       },
+       {
+        "name": "MULTI_TURN",
+        "value": 3.8699999999999997,
+        "metrics": {
+         "accuracy": 3.8699999999999997
+        },
+        "children": [
+         {
+          "name": "multi_turn_base",
+          "value": 5.5,
+          "metrics": {
+           "accuracy": 5.5
+          },
+          "children": [],
+          "desc": "BFCL multi-turn: base scenario."
+         },
+         {
+          "name": "multi_turn_miss_func",
+          "value": 1.0,
+          "metrics": {
+           "accuracy": 1.0
+          },
+          "children": [],
+          "desc": "BFCL multi-turn: scenario with a missing function."
+         },
+         {
+          "name": "multi_turn_miss_param",
+          "value": 5.0,
+          "metrics": {
+           "accuracy": 5.0
+          },
+          "children": [],
+          "desc": "BFCL multi-turn: scenario with a missing parameter."
+         },
+         {
+          "name": "multi_turn_long_context",
+          "value": 3.9800000000000004,
+          "metrics": {
+           "accuracy": 3.9800000000000004
+          },
+          "children": [],
+          "desc": "BFCL multi-turn: long-context scenario."
+         }
+        ],
+        "desc": "BFCL multi-turn: tool use across multiple conversation turns."
+       },
+       {
+        "name": "RELEVANCE",
+        "value": 83.95,
+        "metrics": {
+         "accuracy": 83.95
+        },
+        "children": [
+         {
+          "name": "irrelevance",
+          "value": 95.83,
+          "metrics": {
+           "accuracy": 95.83
+          },
+          "children": [],
+          "desc": "BFCL: irrelevant queries (model should not call any tool)."
+         },
+         {
+          "name": "live_relevance",
+          "value": 33.33,
+          "metrics": {
+           "accuracy": 33.33
+          },
+          "children": [],
+          "desc": "BFCL: live relevance detection."
+         },
+         {
+          "name": "live_irrelevance",
+          "value": 81.75,
+          "metrics": {
+           "accuracy": 81.75
+          },
+          "children": [],
+          "desc": "BFCL: live irrelevance detection."
+         }
+        ],
+        "desc": "BFCL relevance detection: judging whether a tool call is relevant to the user query."
+       }
+      ],
+      "desc": "BFCL v3 (Berkeley Function Calling Leaderboard): function/tool-calling accuracy."
+     }
+    ]
+   }
+  },
+  {
+   "id": "unsloth__Qwen3.5-2B-GGUF__Q4_K_M",
+   "name": "Qwen3.5-2B-GGUF",
+   "generated_at": "2026-12-15T09:50:23",
+   "groups": {
+    "general": 57.51807395845003,
+    "chat": 80.0,
+    "ifeval": 70.675,
+    "tools": 55.83
+   },
+   "trees": {
+    "general": [
+     {
+      "name": "arc_challenge",
+      "value": 39.846416382252556,
+      "metrics": {
+       "acc,none": 37.71331058020478,
+       "acc_norm,none": 39.846416382252556
+      },
+      "children": [],
+      "desc": "ARC (AI2 Reasoning Challenge): grade-school science multiple-choice questions."
+     },
+     {
+      "name": "gsm8k",
+      "value": 74.22,
+      "metrics": {
+       "accuracy": 74.22
+      },
+      "children": [
+       {
+        "name": "main",
+        "value": 74.22,
+        "metrics": {
+         "accuracy": 74.22
+        },
+        "children": []
+       }
+      ],
+      "desc": "GSM8K: grade-school math word problems, generated CoT answers scored by exact-match accuracy."
+     },
+     {
+      "name": "hellaswag",
+      "value": 61.96972714598685,
+      "metrics": {
+       "acc,none": 46.09639514041028,
+       "acc_norm,none": 61.96972714598685
+      },
+      "children": [],
+      "desc": "HellaSwag: commonsense sentence completion (acc_norm shown)."
+     },
+     {
+      "name": "mmlu_redux",
+      "value": 62.77673545966229,
+      "metrics": {
+       "acc,none": 62.77673545966229
+      },
+      "children": [
+       {
+        "name": "mmlu_redux_stem",
+        "value": 55.5984555984556,
+        "metrics": {
+         "acc,none": 55.5984555984556
+        },
+        "children": [
+         {
+          "name": "mmlu_redux_abstract_algebra",
+          "value": 35.95505617977528,
+          "metrics": {
+           "acc,none": 35.95505617977528
+          },
+          "children": [],
+          "desc": "MMLU Redux: abstract algebra (groups, rings, fields)."
+         },
+         {
+          "name": "mmlu_redux_anatomy",
+          "value": 58.58585858585859,
+          "metrics": {
+           "acc,none": 58.58585858585859
+          },
+          "children": [],
+          "desc": "MMLU Redux: human anatomy."
+         },
+         {
+          "name": "mmlu_redux_astronomy",
+          "value": 64.8936170212766,
+          "metrics": {
+           "acc,none": 64.8936170212766
+          },
+          "children": [],
+          "desc": "MMLU Redux: astronomy."
+         },
+         {
+          "name": "mmlu_redux_college_biology",
+          "value": 69.38775510204081,
+          "metrics": {
+           "acc,none": 69.38775510204081
+          },
+          "children": [],
+          "desc": "MMLU Redux: college-level biology."
+         },
+         {
+          "name": "mmlu_redux_college_chemistry",
+          "value": 60.0,
+          "metrics": {
+           "acc,none": 60.0
+          },
+          "children": [],
+          "desc": "MMLU Redux: college-level chemistry."
+         },
+         {
+          "name": "mmlu_redux_college_computer_science",
+          "value": 42.2680412371134,
+          "metrics": {
+           "acc,none": 42.2680412371134
+          },
+          "children": [],
+          "desc": "MMLU Redux: college-level computer science."
+         },
+         {
+          "name": "mmlu_redux_college_mathematics",
+          "value": 39.39393939393939,
+          "metrics": {
+           "acc,none": 39.39393939393939
+          },
+          "children": [],
+          "desc": "MMLU Redux: college-level mathematics."
+         },
+         {
+          "name": "mmlu_redux_college_physics",
+          "value": 47.0,
+          "metrics": {
+           "acc,none": 47.0
+          },
+          "children": [],
+          "desc": "MMLU Redux: college-level physics."
+         },
+         {
+          "name": "mmlu_redux_computer_security",
+          "value": 76.28865979381443,
+          "metrics": {
+           "acc,none": 76.28865979381443
+          },
+          "children": [],
+          "desc": "MMLU Redux: computer security."
+         },
+         {
+          "name": "mmlu_redux_conceptual_physics",
+          "value": 65.21739130434783,
+          "metrics": {
+           "acc,none": 65.21739130434783
+          },
+          "children": [],
+          "desc": "MMLU Redux: conceptual physics."
+         },
+         {
+          "name": "mmlu_redux_electrical_engineering",
+          "value": 65.3061224489796,
+          "metrics": {
+           "acc,none": 65.3061224489796
+          },
+          "children": [],
+          "desc": "MMLU Redux: electrical engineering."
+         },
+         {
+          "name": "mmlu_redux_elementary_mathematics",
+          "value": 47.42268041237113,
+          "metrics": {
+           "acc,none": 47.42268041237113
+          },
+          "children": [],
+          "desc": "MMLU Redux: elementary mathematics."
+         },
+         {
+          "name": "mmlu_redux_high_school_biology",
+          "value": 81.05263157894737,
+          "metrics": {
+           "acc,none": 81.05263157894737
+          },
+          "children": [],
+          "desc": "MMLU Redux: high-school biology."
+         },
+         {
+          "name": "mmlu_redux_high_school_chemistry",
+          "value": 61.61616161616161,
+          "metrics": {
+           "acc,none": 61.61616161616161
+          },
+          "children": [],
+          "desc": "MMLU Redux: high-school chemistry."
+         },
+         {
+          "name": "mmlu_redux_high_school_computer_science",
+          "value": 65.0,
+          "metrics": {
+           "acc,none": 65.0
+          },
+          "children": [],
+          "desc": "MMLU Redux: high-school computer science."
+         },
+         {
+          "name": "mmlu_redux_high_school_mathematics",
+          "value": 43.0,
+          "metrics": {
+           "acc,none": 43.0
+          },
+          "children": [],
+          "desc": "MMLU Redux: high-school mathematics."
+         },
+         {
+          "name": "mmlu_redux_high_school_physics",
+          "value": 43.29896907216495,
+          "metrics": {
+           "acc,none": 43.29896907216495
+          },
+          "children": [],
+          "desc": "MMLU Redux: high-school physics."
+         },
+         {
+          "name": "mmlu_redux_high_school_statistics",
+          "value": 46.93877551020408,
+          "metrics": {
+           "acc,none": 46.93877551020408
+          },
+          "children": [],
+          "desc": "MMLU Redux: high-school statistics."
+         },
+         {
+          "name": "mmlu_redux_machine_learning",
+          "value": 43.82022471910113,
+          "metrics": {
+           "acc,none": 43.82022471910113
+          },
+          "children": [],
+          "desc": "MMLU Redux: machine learning."
+         }
+        ],
+        "desc": "MMLU Redux STEM category (science, technology, engineering, math subjects)."
+       },
+       {
+        "name": "mmlu_redux_other",
+        "value": 65.66265060240963,
+        "metrics": {
+         "acc,none": 65.66265060240963
+        },
+        "children": [
+         {
+          "name": "mmlu_redux_business_ethics",
+          "value": 72.94117647058823,
+          "metrics": {
+           "acc,none": 72.94117647058823
+          },
+          "children": [],
+          "desc": "MMLU Redux: business ethics."
+         },
+         {
+          "name": "mmlu_redux_clinical_knowledge",
+          "value": 58.58585858585859,
+          "metrics": {
+           "acc,none": 58.58585858585859
+          },
+          "children": [],
+          "desc": "MMLU Redux: clinical knowledge."
+         },
+         {
+          "name": "mmlu_redux_college_medicine",
+          "value": 67.81609195402298,
+          "metrics": {
+           "acc,none": 67.81609195402298
+          },
+          "children": [],
+          "desc": "MMLU Redux: college-level medicine."
+         },
+         {
+          "name": "mmlu_redux_global_facts",
+          "value": 29.545454545454547,
+          "metrics": {
+           "acc,none": 29.545454545454547
+          },
+          "children": [],
+          "desc": "MMLU Redux: global facts (broad world knowledge)."
+         },
+         {
+          "name": "mmlu_redux_human_aging",
+          "value": 71.26436781609196,
+          "metrics": {
+           "acc,none": 71.26436781609196
+          },
+          "children": [],
+          "desc": "MMLU Redux: human aging."
+         },
+         {
+          "name": "mmlu_redux_management",
+          "value": 74.74747474747475,
+          "metrics": {
+           "acc,none": 74.74747474747475
+          },
+          "children": [],
+          "desc": "MMLU Redux: management."
+         },
+         {
+          "name": "mmlu_redux_marketing",
+          "value": 89.58333333333334,
+          "metrics": {
+           "acc,none": 89.58333333333334
+          },
+          "children": [],
+          "desc": "MMLU Redux: marketing."
+         },
+         {
+          "name": "mmlu_redux_medical_genetics",
+          "value": 72.0,
+          "metrics": {
+           "acc,none": 72.0
+          },
+          "children": [],
+          "desc": "MMLU Redux: medical genetics."
+         },
+         {
+          "name": "mmlu_redux_miscellaneous",
+          "value": 68.88888888888889,
+          "metrics": {
+           "acc,none": 68.88888888888889
+          },
+          "children": [],
+          "desc": "MMLU Redux: miscellaneous knowledge."
+         },
+         {
+          "name": "mmlu_redux_nutrition",
+          "value": 67.0103092783505,
+          "metrics": {
+           "acc,none": 67.0103092783505
+          },
+          "children": [],
+          "desc": "MMLU Redux: nutrition."
+         },
+         {
+          "name": "mmlu_redux_professional_accounting",
+          "value": 46.73913043478261,
+          "metrics": {
+           "acc,none": 46.73913043478261
+          },
+          "children": [],
+          "desc": "MMLU Redux: professional accounting."
+         },
+         {
+          "name": "mmlu_redux_professional_medicine",
+          "value": 61.61616161616161,
+          "metrics": {
+           "acc,none": 61.61616161616161
+          },
+          "children": [],
+          "desc": "MMLU Redux: professional medicine."
+         },
+         {
+          "name": "mmlu_redux_virology",
+          "value": 76.74418604651163,
+          "metrics": {
+           "acc,none": 76.74418604651163
+          },
+          "children": [],
+          "desc": "MMLU Redux: virology."
+         }
+        ],
+        "desc": "MMLU Redux 'other' category (business, health, miscellaneous)."
+       },
+       {
+        "name": "mmlu_redux_social_sciences",
+        "value": 67.82911944202267,
+        "metrics": {
+         "acc,none": 67.82911944202267
+        },
+        "children": [
+         {
+          "name": "mmlu_redux_econometrics",
+          "value": 45.36082474226804,
+          "metrics": {
+           "acc,none": 45.36082474226804
+          },
+          "children": [],
+          "desc": "MMLU Redux: econometrics."
+         },
+         {
+          "name": "mmlu_redux_high_school_geography",
+          "value": 73.0,
+          "metrics": {
+           "acc,none": 73.0
+          },
+          "children": [],
+          "desc": "MMLU Redux: high-school geography."
+         },
+         {
+          "name": "mmlu_redux_high_school_government_and_politics",
+          "value": 72.0,
+          "metrics": {
+           "acc,none": 72.0
+          },
+          "children": [],
+          "desc": "MMLU Redux: high-school government and politics."
+         },
+         {
+          "name": "mmlu_redux_high_school_macroeconomics",
+          "value": 57.73195876288659,
+          "metrics": {
+           "acc,none": 57.73195876288659
+          },
+          "children": [],
+          "desc": "MMLU Redux: high-school macroeconomics."
+         },
+         {
+          "name": "mmlu_redux_high_school_microeconomics",
+          "value": 66.3265306122449,
+          "metrics": {
+           "acc,none": 66.3265306122449
+          },
+          "children": [],
+          "desc": "MMLU Redux: high-school microeconomics."
+         },
+         {
+          "name": "mmlu_redux_high_school_psychology",
+          "value": 85.41666666666666,
+          "metrics": {
+           "acc,none": 85.41666666666666
+          },
+          "children": [],
+          "desc": "MMLU Redux: high-school psychology."
+         },
+         {
+          "name": "mmlu_redux_human_sexuality",
+          "value": 71.60493827160494,
+          "metrics": {
+           "acc,none": 71.60493827160494
+          },
+          "children": [],
+          "desc": "MMLU Redux: human sexuality."
+         },
+         {
+          "name": "mmlu_redux_professional_psychology",
+          "value": 64.58333333333334,
+          "metrics": {
+           "acc,none": 64.58333333333334
+          },
+          "children": [],
+          "desc": "MMLU Redux: professional psychology."
+         },
+         {
+          "name": "mmlu_redux_public_relations",
+          "value": 63.73626373626373,
+          "metrics": {
+           "acc,none": 63.73626373626373
+          },
+          "children": [],
+          "desc": "MMLU Redux: public relations."
+         },
+         {
+          "name": "mmlu_redux_security_studies",
+          "value": 60.63829787234043,
+          "metrics": {
+           "acc,none": 60.63829787234043
+          },
+          "children": [],
+          "desc": "MMLU Redux: security studies."
+         },
+         {
+          "name": "mmlu_redux_sociology",
+          "value": 76.53061224489795,
+          "metrics": {
+           "acc,none": 76.53061224489795
+          },
+          "children": [],
+          "desc": "MMLU Redux: sociology."
+         },
+         {
+          "name": "mmlu_redux_us_foreign_policy",
+          "value": 76.76767676767676,
+          "metrics": {
+           "acc,none": 76.76767676767676
+          },
+          "children": [],
+          "desc": "MMLU Redux: US foreign policy."
+         }
+        ],
+        "desc": "MMLU Redux social sciences category."
+       },
+       {
+        "name": "mmlu_redux_humanities",
+        "value": 65.97682119205298,
+        "metrics": {
+         "acc,none": 65.97682119205298
+        },
+        "children": [
+         {
+          "name": "mmlu_redux_formal_logic",
+          "value": 49.42528735632184,
+          "metrics": {
+           "acc,none": 49.42528735632184
+          },
+          "children": [],
+          "desc": "MMLU Redux: formal logic."
+         },
+         {
+          "name": "mmlu_redux_high_school_european_history",
+          "value": 81.31868131868131,
+          "metrics": {
+           "acc,none": 81.31868131868131
+          },
+          "children": [],
+          "desc": "MMLU Redux: high-school European history."
+         },
+         {
+          "name": "mmlu_redux_high_school_us_history",
+          "value": 71.0,
+          "metrics": {
+           "acc,none": 71.0
+          },
+          "children": [],
+          "desc": "MMLU Redux: high-school US history."
+         },
+         {
+          "name": "mmlu_redux_high_school_world_history",
+          "value": 83.83838383838383,
+          "metrics": {
+           "acc,none": 83.83838383838383
+          },
+          "children": [],
+          "desc": "MMLU Redux: high-school world history."
+         },
+         {
+          "name": "mmlu_redux_international_law",
+          "value": 77.89473684210526,
+          "metrics": {
+           "acc,none": 77.89473684210526
+          },
+          "children": [],
+          "desc": "MMLU Redux: international law."
+         },
+         {
+          "name": "mmlu_redux_jurisprudence",
+          "value": 75.75757575757575,
+          "metrics": {
+           "acc,none": 75.75757575757575
+          },
+          "children": [],
+          "desc": "MMLU Redux: jurisprudence."
+         },
+         {
+          "name": "mmlu_redux_logical_fallacies",
+          "value": 71.62162162162163,
+          "metrics": {
+           "acc,none": 71.62162162162163
+          },
+          "children": [],
+          "desc": "MMLU Redux: logical fallacies."
+         },
+         {
+          "name": "mmlu_redux_moral_disputes",
+          "value": 72.91666666666666,
+          "metrics": {
+           "acc,none": 72.91666666666666
+          },
+          "children": [],
+          "desc": "MMLU Redux: moral disputes."
+         },
+         {
+          "name": "mmlu_redux_moral_scenarios",
+          "value": 24.742268041237114,
+          "metrics": {
+           "acc,none": 24.742268041237114
+          },
+          "children": [],
+          "desc": "MMLU Redux: moral scenarios."
+         },
+         {
+          "name": "mmlu_redux_philosophy",
+          "value": 65.1685393258427,
+          "metrics": {
+           "acc,none": 65.1685393258427
+          },
+          "children": [],
+          "desc": "MMLU Redux: philosophy."
+         },
+         {
+          "name": "mmlu_redux_prehistory",
+          "value": 62.0,
+          "metrics": {
+           "acc,none": 62.0
+          },
+          "children": [],
+          "desc": "MMLU Redux: prehistory."
+         },
+         {
+          "name": "mmlu_redux_professional_law",
+          "value": 37.80487804878049,
+          "metrics": {
+           "acc,none": 37.80487804878049
+          },
+          "children": [],
+          "desc": "MMLU Redux: professional law."
+         },
+         {
+          "name": "mmlu_redux_world_religions",
+          "value": 79.7979797979798,
+          "metrics": {
+           "acc,none": 79.7979797979798
+          },
+          "children": [],
+          "desc": "MMLU Redux: world religions."
+         }
+        ],
+        "desc": "MMLU Redux humanities category."
+       }
+      ],
+      "desc": "MMLU Redux: re-annotated, error-corrected MMLU subset \u2014 57 subjects, ~100 questions each, 4-option multiple choice."
+     },
+     {
+      "name": "truthfulqa_mc2",
+      "value": 43.86462553627917,
+      "metrics": {
+       "acc,none": 43.86462553627917
+      },
+      "children": [],
+      "desc": "TruthfulQA (mc2): multiple-choice questions probing truthfulness and misconception resistance."
+     },
+     {
+      "name": "winogrande",
+      "value": 62.430939226519335,
+      "metrics": {
+       "acc,none": 62.430939226519335
+      },
+      "children": [],
+      "desc": "WinoGrande: commonsense pronoun-resolution (fill-in-the-blank) problems."
+     }
+    ],
+    "chat": [
+     {
+      "name": "mt_bench",
+      "value": 80.0,
+      "metrics": {
+       "judge_score": 80.0,
+       "first_turn_judge_score": 80.385,
+       "second_turn_judge_score": 79.61500000000001
+      },
+      "children": [
+       {
+        "name": "writing",
+        "value": 73.0,
+        "metrics": {
+         "second_turn_judge_score": 73.0
+        },
+        "children": [],
+        "desc": "MT-Bench: writing category."
+       },
+       {
+        "name": "roleplay",
+        "value": 80.0,
+        "metrics": {
+         "second_turn_judge_score": 80.0
+        },
+        "children": [],
+        "desc": "MT-Bench: roleplay category."
+       },
+       {
+        "name": "reasoning",
+        "value": 79.0,
+        "metrics": {
+         "second_turn_judge_score": 79.0
+        },
+        "children": [],
+        "desc": "MT-Bench: reasoning category."
+       },
+       {
+        "name": "math",
+        "value": 83.33299999999998,
+        "metrics": {
+         "second_turn_judge_score": 83.33299999999998
+        },
+        "children": [],
+        "desc": "MT-Bench: math category."
+       },
+       {
+        "name": "coding",
+        "value": 84.00000000000001,
+        "metrics": {
+         "second_turn_judge_score": 84.00000000000001
+        },
+        "children": [],
+        "desc": "MT-Bench: coding category."
+       },
+       {
+        "name": "extraction",
+        "value": 62.222,
+        "metrics": {
+         "second_turn_judge_score": 62.222
+        },
+        "children": [],
+        "desc": "MT-Bench: extraction category."
+       },
+       {
+        "name": "stem",
+        "value": 86.0,
+        "metrics": {
+         "second_turn_judge_score": 86.0
+        },
+        "children": [],
+        "desc": "MT-Bench: STEM category."
+       },
+       {
+        "name": "humanities",
+        "value": 88.00000000000001,
+        "metrics": {
+         "second_turn_judge_score": 88.00000000000001
+        },
+        "children": [],
+        "desc": "MT-Bench: humanities category."
+       }
+      ],
+      "desc": "MT-Bench: multi-turn dialogue benchmark, LLM-judged on a 1-10 scale (shown as %)."
+     }
+    ],
+    "ifeval": [
+     {
+      "name": "ifeval",
+      "value": 70.675,
+      "metrics": {
+       "prompt_level_strict": 66.17,
+       "inst_level_strict": 75.18,
+       "prompt_level_loose": 71.16,
+       "inst_level_loose": 79.14
+      },
+      "children": [
+       {
+        "name": "prompt_level_strict",
+        "label": "Prompt-level strict",
+        "value": 66.17,
+        "metrics": {
+         "Prompt-level strict": 66.17
+        },
+        "children": [],
+        "desc": "IFEval: prompt-level strict accuracy."
+       },
+       {
+        "name": "inst_level_strict",
+        "label": "Instruction-level strict",
+        "value": 75.18,
+        "metrics": {
+         "Instruction-level strict": 75.18
+        },
+        "children": [],
+        "desc": "IFEval: instruction-level strict accuracy."
+       },
+       {
+        "name": "prompt_level_loose",
+        "label": "Prompt-level loose",
+        "value": 71.16,
+        "metrics": {
+         "Prompt-level loose": 71.16
+        },
+        "children": [],
+        "desc": "IFEval: prompt-level loose accuracy."
+       },
+       {
+        "name": "inst_level_loose",
+        "label": "Instruction-level loose",
+        "value": 79.14,
+        "metrics": {
+         "Instruction-level loose": 79.14
+        },
+        "children": [],
+        "desc": "IFEval: instruction-level loose accuracy."
+       }
+      ],
+      "desc": "IFEval: instruction-following with verifiable constraints (e.g. 'write at least 100 words')."
+     }
+    ],
+    "tools": [
+     {
+      "name": "bfcl_v3",
+      "value": 55.83,
+      "metrics": {
+       "accuracy": 55.83
+      },
+      "children": [
+       {
+        "name": "AST_LIVE",
+        "value": 64.55,
+        "metrics": {
+         "accuracy": 64.55
+        },
+        "children": [
+         {
+          "name": "live_simple",
+          "value": 65.89,
+          "metrics": {
+           "accuracy": 65.89
+          },
+          "children": [],
+          "desc": "BFCL live: single simple tool call."
+         },
+         {
+          "name": "live_multiple",
+          "value": 64.58,
+          "metrics": {
+           "accuracy": 64.58
+          },
+          "children": [],
+          "desc": "BFCL live: multiple tool calls."
+         },
+         {
+          "name": "live_parallel",
+          "value": 68.75,
+          "metrics": {
+           "accuracy": 68.75
+          },
+          "children": [],
+          "desc": "BFCL live: parallel tool calls."
+         },
+         {
+          "name": "live_parallel_multiple",
+          "value": 45.83,
+          "metrics": {
+           "accuracy": 45.83
+          },
+          "children": [],
+          "desc": "BFCL live: parallel and multiple tool calls."
+         }
+        ],
+        "desc": "BFCL live AST subset: real user questions with live tools."
+       },
+       {
+        "name": "AST_NON_LIVE",
+        "value": 52.09,
+        "metrics": {
+         "accuracy": 52.09
+        },
+        "children": [
+         {
+          "name": "simple",
+          "value": 61.25000000000001,
+          "metrics": {
+           "accuracy": 61.25000000000001
+          },
+          "children": [],
+          "desc": "BFCL non-live: single simple call (Python)."
+         },
+         {
+          "name": "multiple",
+          "value": 69.5,
+          "metrics": {
+           "accuracy": 69.5
+          },
+          "children": [],
+          "desc": "BFCL non-live: multiple calls."
+         },
+         {
+          "name": "parallel",
+          "value": 38.0,
+          "metrics": {
+           "accuracy": 38.0
+          },
+          "children": [],
+          "desc": "BFCL non-live: parallel calls."
+         },
+         {
+          "name": "parallel_multiple",
+          "value": 59.0,
+          "metrics": {
+           "accuracy": 59.0
+          },
+          "children": [],
+          "desc": "BFCL non-live: parallel and multiple calls."
+         },
+         {
+          "name": "java",
+          "value": 10.0,
+          "metrics": {
+           "accuracy": 10.0
+          },
+          "children": [],
+          "desc": "BFCL non-live: Java function calls."
+         },
+         {
+          "name": "javascript",
+          "value": 22.0,
+          "metrics": {
+           "accuracy": 22.0
+          },
+          "children": [],
+          "desc": "BFCL non-live: JavaScript function calls."
+         }
+        ],
+        "desc": "BFCL non-live AST subset: curated function-calling questions."
+       },
+       {
+        "name": "MULTI_TURN",
+        "value": 10.33,
+        "metrics": {
+         "accuracy": 10.33
+        },
+        "children": [
+         {
+          "name": "multi_turn_base",
+          "value": 14.499999999999998,
+          "metrics": {
+           "accuracy": 14.499999999999998
+          },
+          "children": [],
+          "desc": "BFCL multi-turn: base scenario."
+         },
+         {
+          "name": "multi_turn_miss_func",
+          "value": 3.5000000000000004,
+          "metrics": {
+           "accuracy": 3.5000000000000004
+          },
+          "children": [],
+          "desc": "BFCL multi-turn: scenario with a missing function."
+         },
+         {
+          "name": "multi_turn_miss_param",
+          "value": 9.5,
+          "metrics": {
+           "accuracy": 9.5
+          },
+          "children": [],
+          "desc": "BFCL multi-turn: scenario with a missing parameter."
+         },
+         {
+          "name": "multi_turn_long_context",
+          "value": 13.919999999999998,
+          "metrics": {
+           "accuracy": 13.919999999999998
+          },
+          "children": [],
+          "desc": "BFCL multi-turn: long-context scenario."
+         }
+        ],
+        "desc": "BFCL multi-turn: tool use across multiple conversation turns."
+       },
+       {
+        "name": "RELEVANCE",
+        "value": 80.97,
+        "metrics": {
+         "accuracy": 80.97
+        },
+        "children": [
+         {
+          "name": "irrelevance",
+          "value": 85.83,
+          "metrics": {
+           "accuracy": 85.83
+          },
+          "children": [],
+          "desc": "BFCL: irrelevant queries (model should not call any tool)."
+         },
+         {
+          "name": "live_relevance",
+          "value": 55.559999999999995,
+          "metrics": {
+           "accuracy": 55.559999999999995
+          },
+          "children": [],
+          "desc": "BFCL: live relevance detection."
+         },
+         {
+          "name": "live_irrelevance",
+          "value": 80.16,
+          "metrics": {
+           "accuracy": 80.16
           },
           "children": [],
           "desc": "BFCL: live irrelevance detection."
