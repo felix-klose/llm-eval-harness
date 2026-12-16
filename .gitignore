@@ -5,3 +5,4 @@ router-preset.ini
 **/__pycache__/
 .venv
 *.egg-info/
+results/gemma-3-270m-it-qat-GGUF
