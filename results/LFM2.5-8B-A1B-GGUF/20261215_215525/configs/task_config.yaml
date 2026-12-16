@@ -1,0 +1,119 @@
+agent_config: null
+analysis_report: false
+api_key: '**********'
+api_url: http://127.0.0.1:9931/v1
+chat_template: null
+collect_perf: true
+dataset_args:
+  mt_bench: {}
+dataset_dir: /root/.cache/modelscope/hub/datasets
+dataset_hub: modelscope
+datasets:
+- mt_bench
+debug: false
+dry_run: false
+enable_progress_tracker: false
+eval_backend: Native
+eval_batch_size: 8
+eval_config: null
+eval_type: openai_api
+evalscope_version: 1.15.1
+evaluation_identity:
+  benchmarks:
+    mt_bench:
+      cache_source:
+        evaluation_version: v1.0
+        fingerprint: sha256:895fdea64a70796112e4f9afa445a4dacb52565312b362d61bf6812a2b3c8772
+        inferred_legacy: false
+        prediction_reused: true
+        reuse_mode: rerun_review_override
+      evaluation_version: v1.0
+      fingerprint: sha256:f36dc35fec373f9f84dbbda29703e9d4b1f64ad83a76363d4d737fdfaeeb4636
+      review_pending: false
+  schema_version: 1
+generation_config:
+  batch_size: 8
+  temperature: 0.0
+ignore_errors: true
+judge:
+  aggregation: mean
+  contract:
+    prompt_template: null
+    score_mapping: null
+    score_type: pattern
+    system_prompt: null
+  min_valid_judges: 1
+  models:
+  - api_key: '**********'
+    api_url: http://127.0.0.1:9931/v1
+    eval_type: null
+    generation_config: {}
+    judge_id: AtlaAI__Selene-1-Mini-Llama-3.1-8B-Q4_K_M-GGUF__selene-1-mini-llama-3.1-8b-q4_k_m.gguf
+    model_args: {}
+    model_id: AtlaAI__Selene-1-Mini-Llama-3.1-8B-Q4_K_M-GGUF__selene-1-mini-llama-3.1-8b-q4_k_m.gguf
+  position_swap: auto
+  repeats: 1
+  strategy: llm
+limit: null
+model: LiquidAI__LFM2.5-8B-A1B-GGUF__Q4_K_M
+model_args: {}
+model_id: LiquidAI_LFM2.5-8B-A1B-GGUF_Q4_K_M
+model_task: text_generation
+no_timestamp: false
+repeats: 1
+rerun_review: true
+resolved_benchmarks:
+  mt_bench:
+    aggregation: mean
+    answer_parser_version: null
+    dataset_hub: modelscope
+    dataset_id: HuggingFaceH4/mt_bench_prompts
+    dataset_revision: null
+    default_subset: default
+    dependencies: {}
+    eval_split: train
+    extra_params: {}
+    few_shot_num: 0
+    few_shot_prompt_template: null
+    few_shot_random: false
+    filters: null
+    max_image_bytes: null
+    metric_list:
+    - judge_score
+    - first_turn_judge_score
+    - second_turn_judge_score
+    name: mt_bench
+    primary_metric:
+      aggregation: null
+      dimensions: {}
+      name: judge_score
+    prompt_template: null
+    query_template: null
+    sandbox_config: {}
+    shuffle: false
+    shuffle_choices: false
+    subset_list:
+    - writing
+    - roleplay
+    - reasoning
+    - math
+    - coding
+    - extraction
+    - stem
+    - humanities
+    system_prompt: null
+    train_split: null
+sandbox:
+  default_config: {}
+  enabled: false
+  engine: docker
+  manager_config: {}
+  pool_size: null
+sandbox_manager_config: {}
+sandbox_type: docker
+seed: 42
+stream: null
+timeout: null
+use_cache: /workspace/llm-eval-harness/results/LFM2.5-8B-A1B-GGUF/20261215_215525
+use_sandbox: false
+work_dir: /workspace/llm-eval-harness/results/LFM2.5-8B-A1B-GGUF/20261215_215525
