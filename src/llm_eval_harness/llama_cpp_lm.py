@@ -747,19 +747,21 @@ def run_lm_eval_tasks_llama_cpp(
 
     summary: dict = {"results": {}, "scores": {}, "json_paths": {}}
     lm = None
+    tokenizer = None
     try:
         # The harness downloads bare GGUF files (no tokenizer sidecar
         # files), so build the tokenizer from the GGUF itself, exactly like
         # the HFLM path in gguf_lm.py does. transformers' GGUF integration
         # only supports a fixed list of architectures; when it rejects the
-        # file (e.g. lfm2moe / lfm3), fall back to llama.cpp's own
-        # tokenizer, built from the same vocabulary the scoring backend
-        # uses.
+        # file (e.g. lfm2moe / lfm3, or gemma-4, whose alternating
+        # intermediate_size breaks its metadata strict dataclass), fall
+        # back to llama.cpp's own tokenizer, built from the same
+        # vocabulary the scoring backend uses.
         from transformers import AutoTokenizer
 
         try:
             tokenizer = AutoTokenizer.from_pretrained(".", gguf_file=str(gguf_path))
-        except ValueError as e:
+        except Exception as e:
             print(f"[!] transformers could not build a tokenizer from the GGUF "
                   f"({e})\n    falling back to llama.cpp's own tokenizer")
             tokenizer = LlamaCppTokenizer(gguf_path)
@@ -808,7 +810,6 @@ def run_lm_eval_tasks_llama_cpp(
             lm.close()
         if isinstance(tokenizer, LlamaCppTokenizer):
             tokenizer.close()
-
     print("\n================ lm-eval scores (local GGUF backend) ================")
     print(f"  {'task':<18} {'metric':<28} score")
     for task in tasks:
